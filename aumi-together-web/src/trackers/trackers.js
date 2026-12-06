@@ -1,75 +1,190 @@
 // Tracker protocol (wiki: "Tracker Technology").
-// A tracker receives frames {data: Uint8ClampedArray RGBA, width, height, time} and returns
-//   { objects: [{ id, x, y, dx, dy, size, confidence }], debug?: {points?, box?} }
-// x, y are ZO screen coordinates (already mirrored by the camera if needed).
+// A tracker receives frames {data: Uint8ClampedArray RGBA, width, height, time, image?} and returns
+//   { objects: [{ id, x, y, dx, dy, size, confidence }], debug?: {spots?, box?, face?} }
+// x, y are ZO screen coordinates (the camera has already rotated/mirrored/zoomed the frame).
 // Trackers are pure (no DOM) so they can be moved into a Web Worker later.
+//
+// Each tracker lists the settings it uses (TRACKER_INFO[].options) so the Camera and Trackers
+// screen shows only those, as AUMI for iOS does.
 
 import { rgbToCode } from './rgb4.js';
 
 export const TRACKER_INFO = [
-  { id: 'pointer', title: 'Touch / Mouse', icon: '👆', alt: 'Play with a finger, mouse, or head-pointer',
-    help: 'The cursor follows your finger, mouse or any pointing device. No camera is needed. (AUMI "finger" tracker.)', legacy: 'finger' },
-  { id: 'motion', title: 'Motion', icon: '🌊', alt: 'Cursor follows movement seen by the camera',
-    help: 'Watches for movement between video frames and moves the cursor toward where the movement is. Sensitivity sets how small a movement counts. Replaces AUMI\'s KLT point tracker with a cheaper frame-difference tracker.', legacy: 'motion' },
-  { id: 'color', title: 'Color', icon: '🎨', alt: 'Cursor follows a chosen color',
-    help: 'Double-click (or double-tap) the video on a colored object to teach the tracker that color, then move the object. Colors are stored the same way AUMI iOS stores them, so old setups keep their colors.', legacy: 'color' },
-  { id: 'face', title: 'Face', icon: '🙂', alt: 'Cursor follows your face',
-    help: 'Uses the browser\'s built-in face detector where available (Chrome with the Shape Detection API). Falls back to Motion otherwise.', legacy: 'face' },
+  { id: 'motion', title: 'Motion', icon: '🌊', alt: 'Cursor moves with the motion the camera sees', legacy: 'motion',
+    options: ['multiplier', 'smoothing', 'features', 'minDist', 'sensitivity', 'showFeatures'],
+    help: 'Finds high-contrast spots in the image and follows them from frame to frame. Spots that move more than the sensitivity are "meaningful motion"; their average movement, multiplied, moves the cursor. If the cursor stays at an edge for 2 seconds it goes back to the center. Works best with good light and a plain background.' },
+  { id: 'face', title: 'Face', icon: '🙂', alt: 'Cursor follows your face', legacy: 'face',
+    options: ['showFeatures'],
+    help: 'Puts the cursor on the face it finds (the browser\'s built-in face detector, in Chrome). When it cannot find a face it leaves the cursor where it is. Where there is no face detector, Motion is used instead.' },
+  { id: 'color', title: 'Color', icon: '🎨', alt: 'Cursor follows a chosen color', legacy: 'color',
+    options: ['colorRange', 'showFeatures', 'colorClear'],
+    help: 'Puts the cursor in the middle of the tracked color. Double-click (double-tap) the video on a colored object to add its color; do it again to add more shades. A bright sticker on a glove, hat or stick works well. Colors are stored as in AUMI iOS, so old setups keep their colors.' },
+  { id: 'distance', title: 'Distance', icon: '↕️', alt: 'Color tracker where nearer moves the cursor up', legacy: 'distance',
+    options: ['colorRange', 'showFeatures', 'colorClear'],
+    help: 'Like Color, but up and down come from how big the colored area looks: move the object toward the camera to go up, away to go down. Left and right work as usual.' },
+  { id: 'pointer', title: 'Touch', icon: '👆', alt: 'Play with a finger, mouse or head-pointer', legacy: 'finger',
+    options: [],
+    help: 'The cursor follows your finger, mouse or any pointing device. No video is used; the background color is shown. (AUMI "finger" tracker.)' },
 ];
+
+/** AUMI's ranges for tracker settings (VideoOptionsViewController). */
+export const TRACKER_RANGES = {
+  features: { min: 32, max: 400, step: 10 },
+  minDist: { min: 1, max: 8, step: 1 },
+  sensitivity: { min: 0, max: 3, step: 0.1 },
+  multiplier: { min: 1, max: 4, step: 0.1 },
+  smoothing: { min: 0, max: 0.95, step: 0.05 },
+  colorRange: { min: 1, max: 8, step: 1 },
+};
+
+const toGray = (data, n) => {
+  const g = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8;
+  return g;
+};
 
 // ---------------------------------------------------------------- motion
 
-export class MotionTracker {
-  constructor(params = {}) { this.prev = null; this.cursor = { x: 0.5, y: 0.5 }; this.configure(params); }
-  configure({ sensitivity = 1.5, features = 64, smoothing = 0.35 } = {}) {
-    // AUMI sensitivity ~0.5..3; higher = smaller motion counts
-    this.threshold = Math.max(6, 40 / Math.max(0.2, sensitivity));
-    this.maxPoints = features;
-    this.smoothing = smoothing;
+const PATCH = 3; // patch radius: 7×7 patches
+const SEARCH = 6; // search radius in pixels per frame
+
+/**
+ * Spots ("features") are corners with a strong minimum eigenvalue of the gradient matrix
+ * (Shi–Tomasi, as KLT uses), picked strongest first, at least minDist pixels apart.
+ */
+export function findSpots(gray, width, height, { count = 50, minDist = 4, exclude = [] } = {}) {
+  const m = PATCH + SEARCH + 1;
+  const cand = [];
+  for (let y = m; y < height - m; y += 2) {
+    for (let x = m; x < width - m; x += 2) {
+      let gxx = 0; let gyy = 0; let gxy = 0;
+      for (let yy = y - 1; yy <= y + 1; yy++) {
+        for (let xx = x - 1; xx <= x + 1; xx++) {
+          const i = yy * width + xx;
+          const gx = gray[i + 1] - gray[i - 1]; const gy = gray[i + width] - gray[i - width];
+          gxx += gx * gx; gyy += gy * gy; gxy += gx * gy;
+        }
+      }
+      const tr = gxx + gyy; const det = gxx * gyy - gxy * gxy;
+      const minEig = tr / 2 - Math.sqrt(Math.max(0, (tr * tr) / 4 - det));
+      if (minEig > 400) cand.push([minEig, x, y]);
+    }
   }
-  reset() { this.prev = null; }
-  process({ data, width, height, time }) {
-    const n = width * height;
-    const gray = new Uint8Array(n);
-    for (let i = 0, j = 0; i < n; i++, j += 4) gray[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8;
+  cand.sort((a, b) => b[0] - a[0]);
+  const d2 = Math.max(1, minDist * 2) ** 2; // closeness, in tracker pixels (×2: our frames are coarser than KLT's)
+  const out = [];
+  const taken = exclude.map((s) => [s.x, s.y]);
+  for (const [, x, y] of cand) {
+    if (out.length >= count) break;
+    if (taken.some(([tx, ty]) => (tx - x) ** 2 + (ty - y) ** 2 < d2)) continue;
+    taken.push([x, y]);
+    out.push({ x, y, moved: false, still: 0 });
+  }
+  return out;
+}
+
+/** Block-match a spot from prev to cur; returns [dx, dy, error] */
+function matchSpot(prev, cur, width, x, y) {
+  let best = Infinity; let bx = 0; let by = 0;
+  for (let dy = -SEARCH; dy <= SEARCH; dy++) {
+    for (let dx = -SEARCH; dx <= SEARCH; dx++) {
+      let sad = 0;
+      for (let py = -PATCH; py <= PATCH && sad <= best; py++) { // stop once worse (ties finish, so they compare fairly)
+        const a = (y + py) * width + x; const b = (y + py + dy) * width + x + dx;
+        for (let px = -PATCH; px <= PATCH; px++) sad += Math.abs(prev[a + px] - cur[b + px]);
+      }
+      if (sad < best || (sad === best && dx * dx + dy * dy < bx * bx + by * by)) { best = sad; bx = dx; by = dy; }
+    }
+  }
+  return [bx, by, best / ((2 * PATCH + 1) ** 2)];
+}
+
+export class MotionTracker {
+  constructor(params = {}) { this.reset(); this.configure(params); }
+  configure({ features = 50, minDist = 4, sensitivity = 0.5, multiplier = 1, smoothing = 0.3 } = {}) {
+    Object.assign(this, { features, minDist, sensitivity, multiplier, smoothing });
+    this.spots = this.spots?.slice(0, features) ?? [];
+  }
+  reset() { this.prev = null; this.spots = []; this.cursor = { x: 0.5, y: 0.5 }; this.vel = { x: 0, y: 0 }; this.edgeSince = null; this.lastSeed = 0; }
+
+  process({ data, width, height, time = 0 }) {
+    const gray = toGray(data, width * height);
     const prev = this.prev;
     this.prev = gray;
-    if (!prev || prev.length !== n) return { objects: [] };
-    let sx = 0; let sy = 0; let sw = 0; let count = 0;
-    const points = [];
-    const step = Math.max(1, Math.floor(n / 4000));
-    for (let i = 0; i < n; i++) {
-      const d = Math.abs(gray[i] - prev[i]);
-      if (d > this.threshold) {
-        const x = i % width; const y = (i / width) | 0;
-        const w = d - this.threshold;
-        sx += x * w; sy += y * w; sw += w; count++;
-        if (i % step === 0 && points.length < this.maxPoints) points.push([x / width, y / height]);
-      }
+    if (!prev || prev.length !== gray.length) { this.spots = findSpots(gray, width, height, { count: this.features, minDist: this.minDist }); return { objects: [], debug: { spots: this.spots } }; }
+
+    // follow each spot; meaningful motion = moved more than the sensitivity
+    const lim = PATCH + SEARCH + 1;
+    let mx = 0; let my = 0; let moving = 0;
+    const kept = [];
+    for (const s of this.spots) {
+      const [dx, dy, err] = matchSpot(prev, gray, width, s.x, s.y);
+      const nx = s.x + dx; const ny = s.y + dy;
+      if (err > 40 || nx < lim || ny < lim || nx >= width - lim || ny >= height - lim) continue; // lost
+      s.moved = Math.hypot(dx, dy) > this.sensitivity;
+      if (s.moved) { mx += dx; my += dy; moving++; s.still = 0; } else s.still = (s.still ?? 0) + 1;
+      s.x = nx; s.y = ny;
+      kept.push(s);
     }
-    const minCount = n * 0.002;
-    if (count < minCount) return { objects: [], debug: { points } };
-    const tx = sx / sw / width; const ty = sy / sw / height;
+    this.spots = kept;
+    // now and then: recycle spots that have been still for about 2 seconds (so new motion
+    // elsewhere gets spots), and top up lost ones
+    if (time - this.lastSeed > 500) {
+      const stale = kept.filter((sp) => sp.still > 60).sort((a, b) => b.still - a.still).slice(0, Math.ceil(this.features * 0.2));
+      if (stale.length) { this.spots = kept.filter((sp) => !stale.includes(sp)); this.recycled = stale; }
+    }
+    if (this.spots.length < this.features * 0.9 && time - this.lastSeed > 250) {
+      this.lastSeed = time;
+      const kept = this.spots;
+      const avoid = [...kept, ...(this.recycled ?? [])]; this.recycled = null;
+      this.spots.push(...findSpots(gray, width, height, { count: this.features - kept.length, minDist: this.minDist, exclude: avoid }));
+    }
+
+    // average meaningful motion × multiplier, smoothed, moves the cursor (relative, like AUMI)
+    const tx = moving ? (mx / moving / width) * this.multiplier : 0;
+    const ty = moving ? (my / moving / height) * this.multiplier : 0;
     const a = this.smoothing;
-    const nx = this.cursor.x + (tx - this.cursor.x) * a;
-    const ny = this.cursor.y + (ty - this.cursor.y) * a;
-    const obj = { id: 0, x: nx, y: ny, dx: nx - this.cursor.x, dy: ny - this.cursor.y, size: count / n, confidence: Math.min(1, count / (n * 0.05)), time };
-    this.cursor = { x: nx, y: ny };
-    return { objects: [obj], debug: { points } };
+    this.vel.x = this.vel.x * a + tx * (1 - a);
+    this.vel.y = this.vel.y * a + ty * (1 - a);
+    const before = { ...this.cursor };
+    this.cursor.x = Math.max(0, Math.min(1, this.cursor.x + this.vel.x));
+    this.cursor.y = Math.max(0, Math.min(1, this.cursor.y + this.vel.y));
+    // two seconds at an edge: back to the center
+    const atEdge = this.cursor.x < 0.01 || this.cursor.x > 0.99 || this.cursor.y < 0.01 || this.cursor.y > 0.99;
+    if (!atEdge) this.edgeSince = null; else if (this.edgeSince === null) this.edgeSince = time; else if (time - this.edgeSince > 2000) { this.cursor = { x: 0.5, y: 0.5 }; this.edgeSince = null; }
+    const dx = this.cursor.x - before.x; const dy = this.cursor.y - before.y;
+    const debug = { spots: this.spots };
+    if (Math.abs(dx) + Math.abs(dy) < 1e-4) return { objects: [], debug };
+    return { objects: [{ id: 0, ...this.cursor, dx, dy, size: moving / Math.max(1, this.spots.length), confidence: Math.min(1, moving / 5), time }], debug };
   }
 }
 
 // ---------------------------------------------------------------- color
 
 export class ColorTracker {
-  constructor(params = {}) { this.map = new Uint8Array(4096); this.last = null; this.configure(params); }
-  configure({ colorCodes = [], minFraction = 0.0015 } = {}) {
-    this.map.fill(0);
-    for (const c of colorCodes) if (c >= 0 && c < 4096) this.map[c] = 1;
+  constructor(params = {}) { this.map = new Uint8Array(4096); this.match = new Uint8Array(4096); this.last = null; this.distance = false; this.configure(params); }
+  /**
+   * colorRange 1–8 (AUMI default 4): how close a pixel's color must be to a learned color.
+   * Learned colors are 12-bit rgb4 codes; the range widens each channel by range/4 steps of 16.
+   */
+  configure({ colorCodes, minFraction = 0.0015, colorRange = 4, distance } = {}) {
+    if (colorCodes) { this.map.fill(0); for (const c of colorCodes) if (c >= 0 && c < 4096) this.map[c] = 1; }
+    if (distance !== undefined) this.distance = distance;
     this.minFraction = minFraction;
+    this.colorRange = colorRange;
+    this.#widen();
+  }
+  #widen() {
+    const t = Math.floor(this.colorRange / 4);
+    this.match.fill(0);
+    for (let c = 0; c < 4096; c++) {
+      if (!this.map[c]) continue;
+      const r = c >> 8; const g = (c >> 4) & 15; const b = c & 15;
+      for (let rr = Math.max(0, r - t); rr <= Math.min(15, r + t); rr++) for (let gg = Math.max(0, g - t); gg <= Math.min(15, g + t); gg++) for (let bb = Math.max(0, b - t); bb <= Math.min(15, b + t); bb++) this.match[(rr << 8) | (gg << 4) | bb] = 1;
+    }
   }
   codes() { const out = []; for (let i = 0; i < 4096; i++) if (this.map[i]) out.push(i); return out; }
-  clear() { this.map.fill(0); }
+  clear() { this.map.fill(0); this.match.fill(0); }
   /** Teach colors from a small square of the frame around (x,y) in ZO coords. */
   learnAt(frame, x, y, radius = 3) {
     const { data, width, height } = frame;
@@ -80,26 +195,31 @@ export class ColorTracker {
         this.map[rgbToCode(data[j], data[j + 1], data[j + 2])] = 1;
       }
     }
+    this.#widen();
     return this.codes();
   }
   process({ data, width, height, time }) {
     const n = width * height;
     let sx = 0; let sy = 0; let count = 0;
     let minX = width; let minY = height; let maxX = 0; let maxY = 0;
+    const hits = [];
     for (let i = 0, j = 0; i < n; i++, j += 4) {
-      if (this.map[rgbToCode(data[j], data[j + 1], data[j + 2])]) {
+      if (this.match[rgbToCode(data[j], data[j + 1], data[j + 2])]) {
         const x = i % width; const y = (i / width) | 0;
         sx += x; sy += y; count++;
         if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+        hits.push(i);
       }
     }
     if (count < n * this.minFraction) return { objects: [] };
-    const x = sx / count / width; const y = sy / count / height;
+    const x = sx / count / width;
+    // Distance tracker: a bigger area (nearer the camera) puts the cursor higher
+    const y = this.distance ? 1 - Math.min(1, Math.sqrt(count / n) * 2.5) : sy / count / height;
     const prev = this.last ?? { x, y };
     this.last = { x, y };
     return {
       objects: [{ id: 0, x, y, dx: x - prev.x, dy: y - prev.y, size: count / n, confidence: Math.min(1, count / (n * 0.02)), time }],
-      debug: { box: { x: minX / width, y: minY / height, w: (maxX - minX) / width, h: (maxY - minY) / height } },
+      debug: { box: { x: minX / width, y: minY / height, w: (maxX - minX) / width, h: (maxY - minY) / height }, area: { hits, width, height } },
     };
   }
 }
@@ -107,27 +227,28 @@ export class ColorTracker {
 // ---------------------------------------------------------------- face
 
 export class FaceTracker {
-  constructor() {
+  constructor(params = {}) {
     this.available = typeof globalThis.FaceDetector === 'function';
     this.detector = this.available ? new globalThis.FaceDetector({ fastMode: true, maxDetectedFaces: 4 }) : null;
-    this.fallback = new MotionTracker();
+    this.fallback = new MotionTracker(params);
     this.busy = false; this.lastResult = { objects: [] };
   }
   configure(p) { this.fallback.configure(p); }
-  /** Needs the ImageBitmap/canvas too; async detection result is used on the following frame. */
+  /** Detects on the transformed frame; the result is used on the following frames. */
   process(frame) {
-    if (!this.detector || !frame.source) return this.fallback.process(frame);
+    if (!this.detector || !frame.image) return this.fallback.process(frame);
     if (!this.busy) {
       this.busy = true;
-      this.detector.detect(frame.source).then((faces) => {
-        const W = frame.source.videoWidth || frame.source.width; const H = frame.source.videoHeight || frame.source.height;
-        this.lastResult = {
+      this.detector.detect(frame.image).then((faces) => {
+        const W = frame.width; const H = frame.height;
+        this.lastResult = faces.length ? {
           objects: faces.map((f, id) => {
             const b = f.boundingBox;
-            const x = (b.x + b.width / 2) / W;
-            return { id, x: frame.mirrored ? 1 - x : x, y: (b.y + b.height / 2) / H, dx: 0, dy: 0, size: (b.width * b.height) / (W * H), confidence: 1 };
+            const nose = f.landmarks?.find((l) => l.type === 'nose')?.locations?.[0];
+            return { id, x: (nose?.x ?? b.x + b.width / 2) / W, y: (nose?.y ?? b.y + b.height / 2) / H, dx: 0, dy: 0, size: (b.width * b.height) / (W * H), confidence: 1 };
           }),
-        };
+          debug: { face: { x: faces[0].boundingBox.x / W, y: faces[0].boundingBox.y / H, w: faces[0].boundingBox.width / W, h: faces[0].boundingBox.height / H } },
+        } : { objects: [] };
       }).catch(() => { this.detector = null; }).finally(() => { this.busy = false; });
     }
     return this.lastResult;
@@ -137,7 +258,8 @@ export class FaceTracker {
 export function makeTracker(type, params) {
   switch (type) {
     case 'motion': return new MotionTracker(params);
-    case 'color': case 'distance': return new ColorTracker(params);
+    case 'color': return new ColorTracker({ ...params, distance: false });
+    case 'distance': return new ColorTracker({ ...params, distance: true });
     case 'face': return new FaceTracker(params);
     default: return null; // pointer: handled by DOM events
   }

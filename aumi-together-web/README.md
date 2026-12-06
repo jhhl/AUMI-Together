@@ -10,7 +10,7 @@ except audio/camera/DOM, in Node (which is how they are tested).
 
 ```bash
 npm run serve        # then open http://localhost:8765/public/index.html
-npm test             # 34 tests, Node 18+
+npm test             # 35 tests, Node 18+
 ```
 
 On your own server, serve the whole `aumi-together-web/` folder (the page loads `../src/`),
@@ -23,19 +23,32 @@ The interface is screen based, not menu based, following the iOS app:
 - **Tab bar:** *Setup* (who is playing; load, save and choose setups), *Play AUMI*, *Instructions*
   (the help page, generated from the control registry). The tab images are AUMI's own.
 - **Play AUMI:** the sound areas over the camera image, with AUMI's button column on the left:
-  *Looks*, *Instruments*, *Sounds*, *Video*, *Timing* open full screens (each with **Done**;
-  Escape also closes them); *CLEAR MIDI* stops everything.
+  *Looks*, *Instruments*, *Sound Order* (only for instruments whose sounds can be reordered),
+  *Camera & Trackers*, *Timing* open full screens (each with **Done**; Escape also closes them).
+  The red **SILENCE** button silences everything while held (trackers and loops too); slide off
+  it to lock the silence (**RESUME** plays again); with a MIDI instrument it reads **CLEAR MIDI**.
+  A single touch puts the cursor anywhere, whatever the tracker.
 - **Looks** (ColoringViewController): choose *Cursor*, *Boxes* or *Backgr.*, then pick a color with
   AUMI's color picker (a port of PickAFewColorsView: grays, then hue rows at 3 saturations ×
   2 brightness levels, brightness warped toward light), and set *Opacity* (25–100%) and *Size*
   (cursor 70–300 pt, box border 1–20 pt). Also the layout (AUMI's layout images, plus ring,
   semicircle and spiral), *Reverse*, **Spacing** between sound areas (new; iOS was fixed at 5%),
   names, lock, and video on/off. A preview shows all three colors and the cursor.
-- **Instruments** (ConfigViewiPad): the list with each instrument's AUMI icon, volume, cutoff,
-  ♫♫ / ♪ / |♪| polyphony, velocity range, MIDI, import and delete.
-- **Sounds** (SOViewController): number of notes (< slider >), scale, base note, and the sound
-  order (Clear, Restore, Silence, 🚫, ⬆︎, ⬇︎) for instruments made of separate sounds.
-- **Video** (VideoOptions) and **Timing** (QuantOptions).
+- **Instruments** (ConfigViewiPad): the list with each instrument's AUMI icon, number of sounds,
+  scale and base note (melodic instruments), names, volume, cutoff, ♫♫ / ♪ / |♪| polyphony,
+  velocity range, MIDI, import and delete.
+- **Sound Order** (SOViewController): number of sounds (< slider >) and the order (Clear,
+  Restore, Silence, 🚫, ⬆︎, ⬇︎).
+- **Video Camera and Trackers** (VideoOptions), organized as in AUMI's instructions:
+  - *Camera:* source (front, back, any other camera the browser lists, or a video file),
+    on/off, Hide Video, resolution (AUMI's four presets), digital zoom, and new: rotate
+    0/90/180/270, mirror (on for front cameras, as AUMI), brightness and contrast. The camera
+    image is drawn by the play canvas through the same transform the trackers see, so they line up.
+  - *Tracker:* Motion, Face, Color, Distance, Touch, with **Show Spots / Show Areas**, and only
+    the settings that tracker has. Motion: Multiply Motion (1–4×), Smoothing (new), Track Spots
+    (32–400), Closeness (1–8 px), Sensitivity (0–3 px). Color and Distance: Color Range (1–8),
+    Forget colors. Face and Touch: none.
+- **Timing** (QuantOptions).
 
 The cursor is AUMI's: a colored dot with a black edge, and `radio-t.png` in the middle (DotView).
 Light and dark mode use the iOS app's color sets. AUMI's images are in `public/img/`.
@@ -80,8 +93,8 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 | | `src/model/scales.js`, `metadata.js`, `legacyEnums.js` | AUMI scales, the Metadata object (i18n), legacy enum ↔ string ids |
 | Audio | `src/audio/sampleCache.js` | Lazy loading: on-screen sounds first, the rest in the background; duplicate requests share one load; LRU memory budget; on-screen sounds kept loaded; Cache Storage on disk |
 | | `src/audio/engine.js` | Web Audio: velocity layers, round robin, pitch from root note, poly/mono/splice, cutoff, envelopes, loops whose volume follows distance, Web MIDI out, "on the beat" timing |
-| Tracking | `src/trackers/trackers.js` | Tracker interface + Motion (frame difference), Color (AUMI rgb4 codes, so old `colorMap` strings still work), Face (Shape Detection API) |
-| | `src/camera/camera.js` | Camera or test video → small mirrored/zoomed frames for trackers |
+| Tracking | `src/trackers/trackers.js` | Tracker interface; each tracker lists its settings. Motion: AUMI-style spot tracker (Shi–Tomasi corners at least *closeness* apart, block-matched frame to frame; spots moving more than *sensitivity* move the cursor by their average × *multiply*, smoothed; 2 s at an edge recenters; still spots are recycled). Color/Distance (AUMI rgb4 codes, so old `colorMap` strings still work, plus a color range). Face (Shape Detection API, cursor on the nose) |
+| | `src/camera/camera.js` | Camera sources, resolution presets, rotate → zoom → fit → mirror → brightness/contrast, shared by the display and the tracker frames |
 | UI | `src/ui/controls.js`, `controlDefs.js` | Every control has `id`, `title`, `icon` (emoji or one of AUMI's images), `alt` (aria/tooltip), `help` (help page), `group` (the screen it is on), `tags` |
 | | `src/ui/widgets.js` | iOS-style segmented controls, sliders, switches and selects, labelled from the registry |
 | | `src/ui/colorPicker.js` | AUMI's color picker (PickAFewColorsView port) and color helpers |
@@ -96,5 +109,7 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 - `Solfeggio/` was in AUMI's `Sounds/` but not in `instrumentslist.plist`; the index tool generated a melodic instrument file for it.
 - Downloading an instrument from a setup's `originURL` isn't wired up yet.
 - The EXS reader has only been tested against a synthetic file, not a real Logic instrument.
-- Trackers run on the main thread; they are DOM-free so they can move into a Worker (*WebWorker structure*).
+- Trackers run on the main thread; they are DOM-free so they can move into a Worker (*WebWorker structure*). The motion tracker takes about 1 ms per frame with 50 spots and 5 ms with 400.
+- AUMI's 12 color-set preset buttons and the "Color Box" color-reduction view are not there yet.
+- Face "Show Spots" draws a box; AUMI's eye and mouth icons are not drawn yet.
 - Skins only cover sound areas, guide, cursor and background.

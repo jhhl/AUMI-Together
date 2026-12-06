@@ -23,8 +23,8 @@ import { buildAreas, hitTest, LAYOUT_MACROS } from './model/layout.js';
 import { midiNoteName, relativeOf, canBeRelative, REL_SUFFIX } from './model/instrument.js';
 import { SampleCache, browserByteLoader, clearDiskCache, srcKey } from './audio/sampleCache.js';
 import { SoundEngine, EventScheduler } from './audio/engine.js';
-import { TRACKER_INFO, makeTracker } from './trackers/trackers.js';
-import { Camera } from './camera/camera.js';
+import { TRACKER_INFO, TRACKER_RANGES, makeTracker } from './trackers/trackers.js';
+import { Camera, RESOLUTIONS } from './camera/camera.js';
 import {
   instrumentsStore, blobStore, setupsStore, prefsStore, saveImport, requestPersistence,
 } from './storage/db.js';
@@ -40,7 +40,7 @@ const VERSION = '0.2.0';
 // ---------------------------------------------------------------- state
 
 const params = new URLSearchParams(location.search);
-const controls = new ControlRegistry().define(...CONTROL_DEFS, ...TRACKER_INFO.map((t) => ({ ...t, id: `tracker.${t.id}`, group: 'Tracking' })));
+const controls = new ControlRegistry().define(...CONTROL_DEFS, ...TRACKER_INFO.map((t) => ({ ...t, id: `tracker.${t.id}`, group: 'Camera and Trackers' })));
 if (params.get('simple') === '1') controls.hideTags(['advanced']);
 
 const audioCtx = new AudioContext({ latencyHint: 'interactive' });
@@ -50,7 +50,7 @@ const cache = new SampleCache({
 });
 const engine = new SoundEngine({ ctx: audioCtx, cache });
 const scheduler = new EventScheduler((ev) => engine.enter(ev.slot, ev));
-const camera = new Camera({ video: $('#video'), trackWidth: 128 });
+const camera = new Camera({ video: $('#video') });
 
 const state = {
   setup: defaultSetup(),
@@ -155,6 +155,7 @@ function rebuild() {
   engine.setInstrument(state.inst, state.slots);
   setTimeout(() => engine.prefetchRest(), 1500);
   status(`${state.inst.metadata.icon} ${localized(state.inst.metadata.uinames)} — ${state.slots.filter((s) => !s.blank).length} sounds`);
+  updatePlayButtons();
   screen?.rebuilt?.();
 }
 
@@ -162,6 +163,7 @@ function rebuild() {
 
 function applySetup(input, { warnings = [], label = '' } = {}) {
   const setup = normalizeSetup(input); // setups saved by older versions lack newer fields (e.g. layout.gap)
+  if (input?.camera && input.camera.mirror === undefined) setup.camera.mirror = setup.camera.facing === 'user'; // AUMI: front camera only
   state.setup = setup;
   const s = setup;
   engine.setOptions({
@@ -169,8 +171,8 @@ function applySetup(input, { warnings = [], label = '' } = {}) {
     useVelocity: s.sound.useVelocity, lowVelocity: s.sound.lowVelocity, highVelocity: s.sound.highVelocity,
   });
   scheduler.setTiming({ action: s.timing.action, bpm: s.timing.bpm, spb: s.timing.spb });
-  camera.zoom = s.camera.zoom;
-  s.tracker.type = { finger: 'pointer', distance: 'color' }[s.tracker.type] ?? s.tracker.type;
+  applyCamera();
+  s.tracker.type = { finger: 'pointer' }[s.tracker.type] ?? s.tracker.type;
   setTracker(s.tracker.type, { fromSetup: true });
   const inst = findInstrument(s.instrument) ?? state.builtins[0];
   const msgs = [...warnings];
@@ -178,7 +180,6 @@ function applySetup(input, { warnings = [], label = '' } = {}) {
     msgs.push(`Instrument "${s.instrument.name}" is not available here${s.instrument.originURL ? ` (origin: ${s.instrument.originURL})` : ''}; using ${inst?.metadata.name}.`);
   }
   if (inst) selectInstrument(inst, { keepAssignment: true });
-  $('#video').classList.toggle('hidden', s.camera.hideVideo);
   refreshUI();
   if (label || msgs.length) status([label, ...msgs].filter(Boolean).join('\n'), msgs.length ? 12000 : 4000);
 }
@@ -293,19 +294,29 @@ async function deleteInstrument(entry) {
 
 // ---------------------------------------------------------------- trackers & cursor
 
+/** Tracker settings: the setup's tracker params plus the camera's motion multiplier (where AUMI keeps it). */
+const trackerParams = () => ({ ...state.setup.tracker.params, multiplier: state.setup.camera.multiplier });
+const configureTracker = () => { state.tracker?.configure?.(trackerParams()); saveLastSetup(); };
+
+/** Camera picture settings from the setup (rotate, mirror, zoom, brightness, contrast, resolution). */
+function applyCamera() {
+  const c = state.setup.camera;
+  camera.configure({ rotate: c.rotate, mirror: c.mirror, zoom: c.zoom, brightness: c.brightness, contrast: c.contrast, preset: c.preset });
+}
+
 function setTracker(type, { fromSetup = false } = {}) {
   state.setup.tracker.type = type;
-  state.tracker = makeTracker(type, state.setup.tracker.params);
+  state.tracker = makeTracker(type, trackerParams());
+  state.debug = null;
   if (type !== 'pointer' && !camera.running && !fromSetup) startCamera();
   if (type === 'pointer') state.cursor.visible = false;
   screen?.cameraChanged?.();
 }
 
 async function startCamera() {
+  const c = state.setup.camera;
   try {
-    await camera.startCamera({ facing: state.setup.camera.facing });
-    $('#video').classList.toggle('mirrored', camera.mirrored);
-    $('#video').classList.toggle('hidden', state.setup.camera.hideVideo);
+    await camera.startCamera({ facing: c.facing, deviceId: c.deviceId, preset: c.preset });
     state.tracker?.reset?.();
   } catch (e) {
     status(`Camera unavailable: ${e.message}`, 8000);
@@ -330,6 +341,7 @@ function moveCursor(x, y, t = performance.now()) {
 }
 
 function updateHits() {
+  if (state.silent) return;
   const { x, y } = state.cursor;
   if (state.inst?.kind === 'loop') {
     const levels = state.areas.map((a) => {
@@ -361,18 +373,23 @@ const surface = $('#surface');
 surface.addEventListener('pointerdown', (e) => {
   surface.setPointerCapture(e.pointerId);
   if (audioCtx.state === 'suspended') audioCtx.resume();
-  if (state.setup.tracker.type === 'pointer') { state.activeArea = null; moveCursor(...norm(e)); }
+  if (state.silent) return;
+  const [x, y] = norm(e);
+  if (state.setup.tracker.type === 'pointer') { state.activeArea = null; moveCursor(x, y); return; }
+  // "You can put the Cursor anywhere on the screen with a single touch" (AUMI instructions)
+  if (state.tracker?.cursor) { state.tracker.cursor = { x, y }; moveCursor(x, y); }
 });
 surface.addEventListener('pointermove', (e) => {
-  if (state.setup.tracker.type === 'pointer' && (e.buttons || e.pointerType === 'mouse')) moveCursor(...norm(e));
+  if (!state.silent && state.setup.tracker.type === 'pointer' && (e.buttons || e.pointerType === 'mouse')) moveCursor(...norm(e));
 });
 surface.addEventListener('pointerup', () => {
   if (state.setup.tracker.type === 'pointer' && state.activeArea) { engine.exit(state.activeArea.slot); state.activeArea = null; }
 });
 surface.addEventListener('dblclick', (e) => {
-  if (state.setup.tracker.type !== 'color' || !state.lastFrame) return;
+  if (!['color', 'distance'].includes(state.setup.tracker.type) || !state.lastFrame) return;
   const [x, y] = norm(e);
   state.setup.tracker.params.colorCodes = state.tracker.learnAt(state.lastFrame, x, y);
+  saveLastSetup();
   status(`Color tracker knows ${state.setup.tracker.params.colorCodes.length} color codes.`);
 });
 const norm = (e) => { const r = surface.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
@@ -383,9 +400,9 @@ const g = surface.getContext('2d');
 let lastTrack = 0;
 function frame(t) {
   requestAnimationFrame(frame);
-  if (state.tracker && camera.running && t - lastTrack > 33) {
+  if (state.tracker && camera.running && !state.silent && t - lastTrack > 33) {
     lastTrack = t;
-    const f = camera.grab(t);
+    const f = camera.grab(t, surface.clientWidth / Math.max(1, surface.clientHeight));
     if (f) {
       state.lastFrame = f;
       const r = state.tracker.process(f);
@@ -440,6 +457,39 @@ function drawAreas(ctx, W, H, areas, skin, { active = null, showNames = false, l
   }
 }
 
+/**
+ * "Show Spots" / "Show Areas": Motion spots are numbered squares, dark blue when they moved
+ * enough to move the cursor, pale when ignored. Color trackers show matching areas paler, with
+ * a box around them. Face shows a box around the face.
+ */
+const areaCanvas = document.createElement('canvas');
+function drawTrackerDebug(ctx, W, H, d) {
+  if (d.area) {
+    const { hits, width, height } = d.area;
+    if (areaCanvas.width !== width || areaCanvas.height !== height) { areaCanvas.width = width; areaCanvas.height = height; }
+    const actx = areaCanvas.getContext('2d');
+    const img = actx.createImageData(width, height);
+    for (const i of hits) { const j = i * 4; img.data[j] = 255; img.data[j + 1] = 255; img.data[j + 2] = 255; img.data[j + 3] = 120; }
+    actx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(areaCanvas, 0, 0, W, H);
+    ctx.imageSmoothingEnabled = true;
+  }
+  const box = d.box ?? d.face;
+  if (box) { ctx.strokeStyle = 'rgba(30,90,220,.95)'; ctx.lineWidth = 2; ctx.strokeRect(box.x * W, box.y * H, box.w * W, box.h * H); }
+  if (d.spots?.length && state.lastFrame) {
+    const sx = W / state.lastFrame.width; const sy = H / state.lastFrame.height;
+    ctx.font = '600 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    d.spots.forEach((p, i) => {
+      const x = p.x * sx; const y = p.y * sy;
+      ctx.fillStyle = p.moved ? 'rgba(20,60,200,.9)' : 'rgba(170,200,255,.55)';
+      ctx.fillRect(x - 7, y - 6, 14, 12);
+      ctx.fillStyle = p.moved ? '#fff' : 'rgba(0,0,60,.8)';
+      ctx.fillText(String(i + 1), x, y + 0.5);
+    });
+  }
+}
+
 function draw() {
   if ($('#view-play').hidden) return;
   const dpr = devicePixelRatio || 1;
@@ -448,7 +498,9 @@ function draw() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
   const skin = state.setup.skin;
-  if (!camera.running || state.setup.camera.hideVideo) { g.fillStyle = withAlpha(skin.background.color, 1); g.fillRect(0, 0, W, H); }
+  // the camera picture, through the same transform the trackers see; or AUMI's background color
+  const showVideo = camera.running && !state.setup.camera.hideVideo && state.setup.tracker.type !== 'pointer';
+  if (!showVideo || !camera.render(g, W, H)) { g.fillStyle = withAlpha(skin.background.color, 1); g.fillRect(0, 0, W, H); }
 
   drawAreas(g, W, H, state.areas, skin, {
     active: state.activeArea,
@@ -456,11 +508,7 @@ function draw() {
     loadedFor: (a) => { const e = state.inst?.pool.find((p) => p.id === a.slot.sources[0]); return !e || e.src?.silence || cache.has(e.src); },
   });
 
-  // tracker debug ("Show Spots")
-  if (state.setup.tracker.params.showFeatures) {
-    if (state.debug?.points) { g.fillStyle = 'rgba(79,195,247,.8)'; for (const [x, y] of state.debug.points) g.fillRect(x * W - 1.5, y * H - 1.5, 3, 3); }
-    if (state.debug?.box) { const b = state.debug.box; g.strokeStyle = 'rgba(79,195,247,.9)'; g.lineWidth = 2; g.strokeRect(b.x * W, b.y * H, b.w * W, b.h * H); }
-  }
+  if (state.setup.tracker.params.showFeatures && state.debug && !state.silent) drawTrackerDebug(g, W, H, state.debug);
 
   if (state.cursor.visible) drawCursor(g, state.cursor.x * W, state.cursor.y * H, skin.cursor.color, skin.cursor.size);
 }
@@ -502,11 +550,56 @@ function selectView(id) {
 
 // ---------------------------------------------------------------- play screen buttons
 
-const PLAY_BUTTONS = ['looks', 'instruments', 'sounds', 'video', 'timing'];
+const PLAY_BUTTONS = ['looks', 'instruments', 'sounds', 'camera', 'timing'];
+const playButtons = {};
 function buildPlayButtons() {
   const nav = $('#playbuttons');
-  for (const id of PLAY_BUTTONS) nav.append(controls.button(`play.${id}`, () => openScreen(id)));
-  nav.append(controls.button('panic', () => engine.panic(), { className: 'danger' }));
+  for (const id of PLAY_BUTTONS) nav.append(playButtons[id] = controls.button(`play.${id}`, () => openScreen(id)));
+  nav.append(playButtons.silence = buildSilenceButton());
+}
+
+/** Sound Order is only offered for instruments whose sounds can be reordered (AUMI instructions). */
+function updatePlayButtons() {
+  const inst = state.inst;
+  playButtons.sounds.hidden = !inst || inst.scalable || inst.kind === 'midi';
+  syncSilenceLabel();
+}
+
+// The big red SILENCE button. Holding it silences everything and stops the trackers (even loops
+// stop). Sliding off before letting go locks the silence: it then reads RESUME, and a tap plays
+// again. With a MIDI instrument it reads CLEAR MIDI.
+function buildSilenceButton() {
+  const b = controls.button('panic', null, { className: 'danger silence' });
+  let down = false;
+  b.addEventListener('pointerdown', (e) => {
+    if (state.silentLocked) return;
+    down = true; try { b.setPointerCapture(e.pointerId); } catch { /* synthetic or lost pointer */ }
+    setSilent(true);
+  });
+  b.addEventListener('pointerup', (e) => {
+    if (state.silentLocked) { setSilent(false); return; }
+    if (!down) return;
+    down = false;
+    const r = b.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (inside) setSilent(false); else { state.silentLocked = true; syncSilenceLabel(); }
+  });
+  b.addEventListener('pointercancel', () => { down = false; setSilent(false); });
+  // keyboard: Enter/Space taps (silence, then resume), like a quick press
+  b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapSilence(); } });
+  return b;
+}
+function tapSilence() { if (state.silentLocked) setSilent(false); else { setSilent(true); setSilent(false); } }
+function setSilent(on) {
+  state.silent = on;
+  if (on) { engine.panic(); scheduler.pending = null; if (state.activeArea) state.activeArea = null; } else { state.silentLocked = false; engine.resumeLoops(); }
+  syncSilenceLabel();
+}
+function syncSilenceLabel() {
+  const b = playButtons.silence;
+  if (!b) return;
+  b.querySelector('.ctl-title').textContent = state.silentLocked ? 'RESUME' : state.inst?.kind === 'midi' ? 'CLEAR MIDI' : 'SILENCE';
+  b.setAttribute('aria-pressed', String(Boolean(state.silent)));
 }
 
 // ---------------------------------------------------------------- full screens
@@ -517,8 +610,8 @@ let screen = null; // { id, el, ...hooks }
 const SCREENS = {
   looks: { title: 'Looks', build: buildLooks },
   instruments: { title: 'Instruments', build: buildInstruments },
-  sounds: { title: 'Sounds', build: buildSounds },
-  video: { title: 'Video', build: buildVideo },
+  sounds: { title: 'Sound Order', build: buildSounds },
+  camera: { title: 'Video Camera and Trackers', build: buildCamera },
   timing: { title: 'Timing', build: buildTiming },
 };
 
@@ -617,7 +710,7 @@ function buildLooks(body) {
   const spanW = slider(controls, 'layout.spanW', { min: 0.1, max: 1, step: 0.01, value: s.layout.span.w, fmt: pct, onInput: (v) => { s.layout.span.w = v; relayout(); } });
   const spanH = slider(controls, 'layout.spanH', { min: 0.1, max: 1, step: 0.01, value: s.layout.span.h, fmt: pct, onInput: (v) => { s.layout.span.h = v; relayout(); } });
   const lock = toggle(controls, 'layout.lock', s.layout.lock, (v) => { s.layout.lock = v; });
-  const video = toggle(controls, 'looks.video', !s.camera.hideVideo, (v) => { s.camera.hideVideo = !v; $('#video').classList.toggle('hidden', !v); });
+  const video = toggle(controls, 'looks.video', !s.camera.hideVideo, (v) => { s.camera.hideVideo = !v; });
   const names = toggle(controls, 'layout.names', s.layout.showNames, (v) => { s.layout.showNames = v; drawPreview(); });
 
   function sync({ sliders = true } = {}) {
@@ -718,10 +811,17 @@ function buildInstruments(body) {
   }, { className: 'danger' });
   const syncDelete = () => { del.disabled = !(state.entry?.instrument && !state.entry.derived); };
   syncDelete();
+  // melodic instruments: base note and scale (AUMI's picker columns)
+  const scale = select(controls, 'scale.name', SCALES.map((x) => [x.name, x.name + (x.modal ? ' (mode)' : '')]), s.scale.name, (v) => { s.scale.name = v; relayout(); });
+  const base = select(controls, 'scale.base', Array.from({ length: 61 }, (_, i) => [36 + i, `${midiNoteName(36 + i)} (${36 + i})`]), s.scale.baseNote, (v) => { s.scale.baseNote = Number(v); relayout(); });
+  const syncScale = () => { scale.input.disabled = !state.inst?.scalable; base.input.disabled = !state.inst?.scalable; };
+  syncScale();
 
   body.append(cols(
     [listField, el('div', { className: 'row' }, controls.button('inst.import', () => importInput.click()),
-      controls.button('inst.importFolder', () => folderInput.click()), del), importInput, folderInput],
+      controls.button('inst.importFolder', () => folderInput.click()), del), importInput, folderInput,
+    noteCountField(), scale, base,
+    toggle(controls, 'layout.names', s.layout.showNames, (v) => { s.layout.showNames = v; saveLastSetup(); })],
     [
       slider(controls, 'sound.volume', { min: 0, max: 2, step: 0.01, value: s.sound.volume, fmt: pct, onInput: (v) => { s.sound.volume = v; opts(); } }),
       slider(controls, 'timing.cutoff', { min: 0, max: 3, step: 0.05, value: s.timing.cutoffTime, fmt: (v) => (v ? `${v.toFixed(2)}s` : 'off'), onInput: (v) => { s.timing.cutoffTime = v; opts(); } }),
@@ -741,31 +841,34 @@ function buildInstruments(body) {
       el('div', { className: 'row' }, controls.button('cache.clear', async () => { await clearDiskCache(); status('Disk cache cleared.'); })),
     ],
   ));
-  return { rebuilt: () => { instList.setSelected(state.entry?.id); syncDelete(); } };
+  return { rebuilt: () => { instList.setSelected(state.entry?.id); syncDelete(); syncScale(); } };
 }
 
 // ---- Sounds (SOViewController): number of notes, scale, sound order
+
+/** Number of sounds: < slider > #n (on both the Instruments and Sound Order screens). */
+function noteCountField() {
+  const s = state.setup;
+  const out = el('output');
+  const range = el('input', { type: 'range', min: 1, max: 64, step: 1, value: s.scale.maxNotes });
+  const show = () => { range.value = s.scale.maxNotes; out.textContent = `#${s.scale.maxNotes}`; range.setAttribute('aria-valuetext', `${s.scale.maxNotes} notes`); };
+  const setCount = (n) => { s.scale.maxNotes = Math.max(1, Math.min(64, n)); show(); relayout(); };
+  range.addEventListener('input', () => setCount(Number(range.value)));
+  const less = el('button', { type: 'button', className: 'ctl', textContent: '<' }); less.setAttribute('aria-label', 'One fewer sound');
+  const more = el('button', { type: 'button', className: 'ctl', textContent: '>' }); more.setAttribute('aria-label', 'One more sound');
+  less.addEventListener('click', () => setCount(s.scale.maxNotes - 1));
+  more.addEventListener('click', () => setCount(s.scale.maxNotes + 1));
+  range.style.flex = '1';
+  show();
+  return controls.field('scale.count', el('div', { className: 'row' }, less, range, more, out));
+}
 
 function buildSounds(body) {
   const s = state.setup;
   const original = [...s.instrument.assignment];
   let sel = -1;
 
-  const countOut = el('output');
-  const range = el('input', { type: 'range', min: 1, max: 64, step: 1, value: s.scale.maxNotes });
-  const setCount = (n) => { s.scale.maxNotes = Math.max(1, Math.min(64, n)); range.value = s.scale.maxNotes; countOut.textContent = `#${s.scale.maxNotes}`; range.setAttribute('aria-valuetext', `${s.scale.maxNotes} notes`); relayout(); };
-  range.addEventListener('input', () => setCount(Number(range.value)));
-  const less = el('button', { type: 'button', className: 'ctl', textContent: '<' }); less.setAttribute('aria-label', 'One fewer note');
-  const more = el('button', { type: 'button', className: 'ctl', textContent: '>' }); more.setAttribute('aria-label', 'One more note');
-  less.addEventListener('click', () => setCount(s.scale.maxNotes - 1));
-  more.addEventListener('click', () => setCount(s.scale.maxNotes + 1));
-  countOut.textContent = `#${s.scale.maxNotes}`;
-  const countRow = el('div', { className: 'row' }, less, range, more, countOut);
-  range.style.flex = '1';
-  const count = controls.field('scale.count', countRow);
-
-  const scale = select(controls, 'scale.name', SCALES.map((x) => [x.name, x.name + (x.modal ? ' (mode)' : '')]), s.scale.name, (v) => { s.scale.name = v; relayout(); });
-  const base = select(controls, 'scale.base', Array.from({ length: 61 }, (_, i) => [36 + i, `${midiNoteName(36 + i)} (${36 + i})`]), s.scale.baseNote, (v) => { s.scale.baseNote = Number(v); relayout(); });
+  const count = noteCountField();
 
   const list = el('ul', { className: 'order-list' });
   list.setAttribute('role', 'listbox');
@@ -785,7 +888,6 @@ function buildSounds(body) {
     const inst = state.inst;
     const orderable = inst && !inst.scalable && !['midi', 'relative'].includes(inst.kind);
     list.hidden = !orderable; buttons.hidden = !orderable;
-    scale.input.disabled = !inst?.scalable; base.input.disabled = !inst?.scalable;
     orderNote.textContent = !inst ? '' : orderable
       ? `${inst.metadata.icon} ${inst.metadata.name}: the first ${Math.min(s.scale.maxNotes, names().length)} are on the screen.`
       : `${inst.metadata.icon} ${inst.metadata.name} is ${inst.scalable ? 'melodic: its notes come from the scale and base note.' : `a ${inst.kind} instrument; its order is fixed.`}`;
@@ -806,43 +908,96 @@ function buildSounds(body) {
   }
   const orderField = controls.field('order.list', el('div', { className: 'col' }, orderNote, list, buttons));
   orderField.classList.add('stack');
-  body.append(cols([count, scale, base], [orderField]));
+  body.append(cols([count, orderField]));
   renderOrder();
   return { rebuilt: renderOrder };
 }
 
-// ---- Video (VideoOptions): tracker and camera
+// ---- Video Camera and Trackers (VideoOptionsViewController)
+// Camera settings first, then the tracker, showing only the settings that tracker uses.
 
-function buildVideo(body) {
-  const s = state.setup;
-  const camBtn = controls.button('camera.start', () => (camera.running ? (camera.stop(), screen?.cameraChanged?.()) : startCamera()));
+function buildCamera(body) {
+  const s = state.setup; const c = s.camera; const p = s.tracker.params;
+  const cam = () => { applyCamera(); saveLastSetup(); };
+
+  // source: front, back, any other camera the browser lists, or a test video file
   const fileInput = el('input', { type: 'file', accept: 'video/*', hidden: true });
+  const source = select(controls, 'camera.source', [['user', 'Front camera'], ['environment', 'Back camera'], ['file', 'Video file…']],
+    c.deviceId || c.facing, (v) => chooseSource(v));
+  const listDevices = async () => {
+    const devs = await Camera.listCameras();
+    const sel = source.input;
+    for (const o of [...sel.options]) if (o.dataset.device) o.remove();
+    const fileOpt = sel.querySelector('option[value="file"]');
+    for (const d of devs) { const o = new Option(d.label, d.id); o.dataset.device = '1'; sel.insertBefore(o, fileOpt); }
+    sel.value = camera.source?.kind === 'file' ? 'file' : (c.deviceId || c.facing);
+  };
+  async function chooseSource(v) {
+    if (v === 'file') { fileInput.click(); return; }
+    if (v === 'user' || v === 'environment') { c.facing = v; c.deviceId = ''; c.mirror = v === 'user'; mirror.set(c.mirror); } else c.deviceId = v;
+    cam();
+    await startCamera();
+    listDevices();
+  }
   fileInput.addEventListener('change', async () => {
-    if (!fileInput.files[0]) return;
+    if (!fileInput.files[0]) { source.set(c.deviceId || c.facing); return; }
     await camera.startFile(fileInput.files[0]);
-    $('#video').classList.remove('mirrored');
-    if (s.tracker.type === 'pointer') { setTracker('motion'); tracker.set('motion'); }
-    screen?.cameraChanged?.();
+    c.mirror = false; mirror.set(false); cam();
+    if (s.tracker.type === 'pointer') setTrackerUI('motion');
+    cameraChanged();
   });
+  const camBtn = controls.button('camera.start', async () => { if (camera.running) camera.stop(); else await startCamera(); cameraChanged(); listDevices(); });
+
+  const hide = toggle(controls, 'camera.hideVideo', c.hideVideo, (v) => { c.hideVideo = v; saveLastSetup(); });
+  const resolution = segmented(controls, 'camera.resolution', RESOLUTIONS.map((r) => ({ value: String(r.id), label: r.label })), String(c.preset),
+    async (v) => { c.preset = Number(v); cam(); if (camera.running && camera.source?.kind === 'camera') await startCamera(); }, { small: true });
+  const zoom = slider(controls, 'camera.zoom', { min: 1, max: 4, step: 0.1, value: c.zoom, fmt: (v) => `${v.toFixed(1)}×`, onInput: (v) => { c.zoom = v; cam(); } });
+  const rotate = segmented(controls, 'camera.rotate', [0, 90, 180, 270].map((d) => ({ value: String(d), label: `${d}°`, alt: `Rotate ${d} degrees` })), String(c.rotate ?? 0),
+    (v) => { c.rotate = Number(v); cam(); }, { small: true });
+  const mirror = toggle(controls, 'camera.mirror', c.mirror, (v) => { c.mirror = v; cam(); });
+  const brightness = slider(controls, 'camera.brightness', { min: 0.3, max: 2, step: 0.05, value: c.brightness ?? 1, fmt: pct, onInput: (v) => { c.brightness = v; cam(); } });
+  const contrast = slider(controls, 'camera.contrast', { min: 0.3, max: 3, step: 0.05, value: c.contrast ?? 1, fmt: pct, onInput: (v) => { c.contrast = v; cam(); } });
+
+  // tracker + its own settings
+  const spotsBtn = controls.button('tracker.showFeatures', () => { p.showFeatures = !p.showFeatures; syncSpots(); saveLastSetup(); });
+  const syncSpots = () => {
+    const area = ['color', 'distance'].includes(s.tracker.type);
+    spotsBtn.querySelector('.ctl-title').textContent = `${p.showFeatures ? 'Hide' : 'Show'} ${area ? 'Areas' : 'Spots'}`;
+    spotsBtn.setAttribute('aria-pressed', String(Boolean(p.showFeatures)));
+    spotsBtn.hidden = s.tracker.type === 'pointer';
+  };
   const tracker = segmented(controls, 'tracker.type', TRACKER_INFO.map((t) => ({ value: t.id, icon: t.icon, label: t.title, alt: t.alt })),
-    s.tracker.type, (v) => setTracker(v));
+    s.tracker.type, (v) => setTrackerUI(v));
+  const R = TRACKER_RANGES;
+  const optionFields = {
+    multiplier: () => slider(controls, 'tracker.multiplier', { ...R.multiplier, value: c.multiplier, fmt: (v) => `${v.toFixed(1)}×`, onInput: (v) => { c.multiplier = v; configureTracker(); } }),
+    smoothing: () => slider(controls, 'tracker.smoothing', { ...R.smoothing, value: p.smoothing ?? 0.3, fmt: pct, onInput: (v) => { p.smoothing = v; configureTracker(); } }),
+    features: () => slider(controls, 'tracker.features', { ...R.features, value: p.features, fmt: (v) => `${v}`, onInput: (v) => { p.features = v; configureTracker(); } }),
+    minDist: () => slider(controls, 'tracker.minDist', { ...R.minDist, value: p.minDist, fmt: (v) => `${v}`, onInput: (v) => { p.minDist = v; configureTracker(); } }),
+    sensitivity: () => slider(controls, 'tracker.sensitivity', { ...R.sensitivity, value: Math.min(3, p.sensitivity), fmt: (v) => v.toFixed(1), onInput: (v) => { p.sensitivity = v; configureTracker(); } }),
+    colorRange: () => slider(controls, 'tracker.colorRange', { ...R.colorRange, value: p.colorRange ?? 4, fmt: (v) => `${v}`, onInput: (v) => { p.colorRange = v; configureTracker(); } }),
+    colorClear: () => el('div', { className: 'row' }, controls.button('tracker.colorClear', () => { p.colorCodes = []; state.tracker?.clear?.(); saveLastSetup(); status('Colors forgotten. Double-click the video to track a color.'); })),
+  };
+  const options = el('div', { className: 'col' });
+  function renderOptions() {
+    const info = TRACKER_INFO.find((t) => t.id === s.tracker.type) ?? TRACKER_INFO[0];
+    const fields = info.options.filter((o) => optionFields[o]).map((o) => optionFields[o]());
+    options.replaceChildren(
+      el('h2', { textContent: `${info.icon} ${info.title} tracker` }),
+      el('div', { className: 'note', textContent: info.help }),
+      ...(fields.length ? fields : [el('div', { className: 'note', textContent: `The ${info.title} tracker has no settings.` })]),
+    );
+    syncSpots();
+  }
+  function setTrackerUI(v) { setTracker(v); tracker.set(v); renderOptions(); saveLastSetup(); }
+
   body.append(cols(
-    [
-      tracker,
-      segmented(controls, 'camera.facing', [{ value: 'user', label: 'Front' }, { value: 'environment', label: 'Back' }], s.camera.facing,
-        (v) => { s.camera.facing = v; if (camera.running) { camera.stop(); startCamera(); } }),
-      el('div', { className: 'row' }, camBtn, controls.button('camera.file', () => fileInput.click()), fileInput),
-      toggle(controls, 'looks.video', !s.camera.hideVideo, (v) => { s.camera.hideVideo = !v; $('#video').classList.toggle('hidden', !v); }),
-      slider(controls, 'camera.zoom', { min: 1, max: 4, step: 0.1, value: s.camera.zoom, fmt: (v) => `${v.toFixed(1)}×`, onInput: (v) => { s.camera.zoom = v; camera.zoom = v; } }),
-    ],
-    [
-      slider(controls, 'tracker.sensitivity', { min: 0.3, max: 4, step: 0.1, value: s.tracker.params.sensitivity, fmt: (v) => v.toFixed(1), onInput: (v) => { s.tracker.params.sensitivity = v; state.tracker?.configure?.(s.tracker.params); } }),
-      toggle(controls, 'tracker.showFeatures', s.tracker.params.showFeatures, (v) => { s.tracker.params.showFeatures = v; }),
-      el('div', { className: 'row' }, controls.button('tracker.colorClear', () => { s.tracker.params.colorCodes = []; state.tracker?.clear?.(); status('Colors forgotten. Double-click the video to learn a color.'); })),
-      el('div', { className: 'log', textContent: TRACKER_INFO.map((t) => `${t.icon} ${t.title}: ${t.help}`).join('\n\n') }),
-    ],
+    [el('h2', { textContent: 'Video Camera' }), source, el('div', { className: 'row' }, camBtn, fileInput), hide, resolution, zoom, rotate, mirror, brightness, contrast],
+    [el('h2', { textContent: 'Tracker' }), el('div', { className: 'row' }, tracker, spotsBtn), options],
   ));
-  const cameraChanged = () => camBtn.setAttribute('aria-pressed', String(camera.running));
+  renderOptions();
+  listDevices();
+  const cameraChanged = () => { camBtn.setAttribute('aria-pressed', String(camera.running)); };
   cameraChanged();
   return { cameraChanged };
 }
@@ -938,7 +1093,7 @@ $('#help-search').addEventListener('input', (e) => renderHelp(e.target.value));
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (screen) { e.preventDefault(); closeScreen(); } else if (view === 'play') engine.panic();
+    if (screen) { e.preventDefault(); closeScreen(); } else if (view === 'play') tapSilence();
     return;
   }
   if (e.target.matches('input, select, textarea')) return;
@@ -974,5 +1129,5 @@ async function main() {
 }
 
 // exposed for debugging in the console
-window.aumi = { state, cache, engine, controls, srcKey, openScreen, selectView };
+window.aumi = { state, cache, engine, camera, controls, srcKey, openScreen, selectView };
 main();

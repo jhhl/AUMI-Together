@@ -127,14 +127,35 @@ function frame(w, h, paint) {
   return { data, width: w, height: h, time: 0 };
 }
 
-test('motion tracker moves toward the moving region', () => {
-  const t = new MotionTracker({ sensitivity: 1.5, smoothing: 1 });
-  t.process(frame(64, 48, () => [20, 20, 20]));
-  const r = t.process(frame(64, 48, (x, y) => (x > 48 && y < 12 ? [240, 240, 240] : [20, 20, 20])));
+test('motion tracker: spots follow a moving texture and move the cursor the same way', () => {
+  // a seeded random texture, then the same texture shifted 2 pixels right and 1 down
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const tex = Array.from({ length: 120 * 90 }, () => (rnd() > 0.5 ? 230 : 25));
+  const shifted = (sx, sy) => frame(120, 90, (x, y) => { const v = tex[Math.max(0, Math.min(89, y - sy)) * 120 + Math.max(0, Math.min(119, x - sx))]; return [v, v, v]; });
+  const t = new MotionTracker({ features: 60, minDist: 3, sensitivity: 0.5, multiplier: 2, smoothing: 0 });
+  assert.equal(t.process(shifted(0, 0)).objects.length, 0);
+  assert.ok(t.spots.length >= 30, `found ${t.spots.length} spots`);
+  const r = t.process(shifted(2, 1));
   assert.equal(r.objects.length, 1);
-  assert.ok(r.objects[0].x > 0.75 && r.objects[0].y < 0.25);
-  const still = t.process(frame(64, 48, (x, y) => (x > 48 && y < 12 ? [240, 240, 240] : [20, 20, 20])));
+  assert.ok(Math.abs(r.objects[0].dx - (2 / 120) * 2) < 0.005, `dx ${r.objects[0].dx}`);
+  assert.ok(r.objects[0].dy > 0);
+  assert.ok(r.debug.spots.some((s) => s.moved));
+  const still = t.process(shifted(2, 1));
   assert.equal(still.objects.length, 0, 'no motion, no update');
+});
+
+test('color tracker range widens the match; distance mode maps area to height', () => {
+  const f = frame(40, 30, (x) => (x < 20 ? [200, 30, 30] : [30, 30, 30]));
+  const near = new ColorTracker({ colorRange: 1 });
+  near.learnAt(f, 0.1, 0.5, 1);
+  const g = frame(40, 30, (x) => (x < 20 ? [215, 45, 45] : [30, 30, 30])); // a slightly different red
+  assert.equal(near.process(g).objects.length, 0);
+  near.configure({ colorRange: 4 });
+  assert.equal(near.process(g).objects.length, 1);
+  const dist = new ColorTracker({ colorCodes: near.codes(), colorRange: 4, distance: true });
+  const big = dist.process(f).objects[0].y;
+  const small = dist.process(frame(40, 30, (x, y) => (x < 6 && y < 6 ? [200, 30, 30] : [30, 30, 30]))).objects[0].y;
+  assert.ok(big < small, 'bigger (nearer) is higher on the screen');
 });
 
 test('color tracker learns a color and finds its centroid', () => {

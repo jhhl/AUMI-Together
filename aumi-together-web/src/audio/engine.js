@@ -96,6 +96,11 @@ export class SoundEngine {
     if (this.midiOut) for (let n = 0; n < 128; n++) this.midiOut.send([0x80 | this.midiChannel, n, 0]);
   }
 
+  /** After panic (SILENCE → RESUME): loop instruments start playing again. */
+  resumeLoops() {
+    if (this.inst?.kind === 'loop' && !this.loops.size) this.#startLoops();
+  }
+
   // ------------------------------------------------------------ internals
 
   #velocity(speed) {

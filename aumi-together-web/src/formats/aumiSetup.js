@@ -176,14 +176,21 @@ export function legacyToSetup(dict, fileName = '') {
         colorCodes,
         colorDebug: bool(E.colorDebug),
         showFeatures: bool(E.showFeatures),
+        smoothing: 0.3, // new: how gently the motion tracker's cursor follows motion (0 = not at all)
+        colorRange: 4, // new: how close a color must be to a tracked color (1–8)
       },
     },
     camera: {
       facing: num(E.cameraFrontBack, 0) === 0 ? 'user' : 'environment',
+      deviceId: '', // new: a specific camera, when there are more than front and back
       preset: num(E.cameraPreset, 1),
       zoom: num(E.zoom, 1),
       multiplier: num(E.multiplier, 1),
       hideVideo: bool(E.hideVideo),
+      rotate: 0, // new: 0, 90, 180, 270
+      mirror: num(E.cameraFrontBack, 0) === 0, // AUMI mirrors the front camera only
+      brightness: 1, // new
+      contrast: 1, // new
     },
     timing: {
       action: enumValue(ACTIONS, num(E.actionType, 0), 'now'),
