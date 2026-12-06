@@ -46,7 +46,7 @@ export class ControlRegistry {
       const i = document.createElement('span');
       i.className = 'ctl-icon';
       i.setAttribute('aria-hidden', 'true');
-      if (/^(https?:|data:|\.?\/)/.test(d.icon)) { const img = new Image(); img.src = d.icon; img.alt = ''; i.append(img); } else i.textContent = d.icon;
+      setIcon(i, d.icon);
       b.append(i);
     }
     if (showTitle) {
@@ -68,13 +68,33 @@ export class ControlRegistry {
     l.dataset.controlId = id;
     l.title = localized(d.alt);
     const span = document.createElement('span');
-    span.textContent = `${d.icon ? `${d.icon} ` : ''}${localized(d.title)}`;
+    span.className = 'ctl-field-label';
+    if (d.icon) { const i = document.createElement('span'); i.className = 'ctl-icon'; i.setAttribute('aria-hidden', 'true'); setIcon(i, d.icon); span.append(i, ' '); }
+    span.append(localized(d.title));
     control.setAttribute('aria-description', localized(d.alt));
     control.id ||= `f-${id}`;
     l.htmlFor = control.id;
     l.append(span, control);
     if (this.isHidden(id)) l.hidden = true;
     return l;
+  }
+
+  /** Labelled wrapper for a composite control (segmented control, list, picker). */
+  field(id, control) {
+    const d = this.get(id);
+    const w = document.createElement('div');
+    w.className = 'ctl-field';
+    w.dataset.controlId = id;
+    w.title = localized(d.alt);
+    const span = document.createElement('span');
+    span.className = 'ctl-field-label';
+    span.id = `lbl-${id}`;
+    span.textContent = localized(d.title);
+    control.setAttribute('aria-labelledby', span.id);
+    control.setAttribute('aria-description', localized(d.alt));
+    w.append(span, control);
+    if (this.isHidden(id)) w.hidden = true;
+    return w;
   }
 
   /** Grouped, searchable help content (array of {group, items:[def]}) */
@@ -89,4 +109,16 @@ export class ControlRegistry {
     }
     return [...groups].map(([group, items]) => ({ group, items }));
   }
+}
+
+export const isImageIcon = (icon) => /^(https?:|data:|\.?\/)/.test(icon ?? '');
+
+/** Emoji/text icons as text; image icons (AUMI's template images) as a mask tinted with currentColor. */
+export function setIcon(span, icon) {
+  if (isImageIcon(icon)) {
+    const m = document.createElement('span');
+    m.className = 'ctl-img';
+    m.style.setProperty('--img', `url("${new URL(icon, document.baseURI).href}")`);
+    span.append(m);
+  } else span.textContent = icon;
 }

@@ -69,7 +69,7 @@ export function layoutQuads(n, { macro = 'vertical', reverse = false, gap = 0.05
     case 'grid': {
       const { g, order } = gridOrder(n);
       const pnc = 1 / g;
-      const shrunk = pnc * (1 - gap / 2);
+      const shrunk = pnc * (1 - gap);
       for (let i = 0; i < n; i++) {
         let [ox, oy] = order[i];
         if (reverse) ox = -ox;
@@ -90,7 +90,7 @@ export function layoutQuads(n, { macro = 'vertical', reverse = false, gap = 0.05
     case 'ring': {
       const r0 = 0.18; const r1 = 0.5;
       const inc = ((reverse ? -1 : 1) * 2 * Math.PI) / n;
-      const pad = Math.min(0.04, Math.abs(inc) * 0.06);
+      const pad = Math.abs(inc) * Math.min(0.45, gap * 1.2) / 2;
       for (let i = 0; i < n; i++) {
         const a0 = i * inc - inc / 2 + pad; const a1 = i * inc + inc / 2 - pad;
         const p = (r, a) => [0.5 + r * Math.sin(a), 0.5 - r * Math.cos(a)];
@@ -127,7 +127,15 @@ export function layoutQuads(n, { macro = 'vertical', reverse = false, gap = 0.05
       }
     }
   }
+  if (['circle', 'semicircle', 'spiral'].includes(macro)) return quads.map((q) => scaleQuad(q, Math.min(1, (1 - gap) / 0.95)));
   return quads;
+}
+
+/** Shrink a quad around its center (spacing for macros whose boxes don't tile). */
+function scaleQuad(q, k) {
+  if (k === 1) return q;
+  const cx = (q[0] + q[2] + q[4] + q[6]) / 4; const cy = (q[1] + q[3] + q[5] + q[7]) / 4;
+  return q.map((v, i) => (i % 2 === 0 ? cx + (v - cx) * k : cy + (v - cy) * k));
 }
 
 /** Relative instruments: 4 areas around the center (up, right, down, left). */
@@ -155,7 +163,7 @@ export function quadInfo(quad) {
 export function buildAreas(slots, setup, inst) {
   const quads = inst?.kind === 'relative'
     ? relativeQuads()
-    : layoutQuads(slots.length, { macro: inst?.kind === 'loop' ? 'circle' : setup.layout.macro, reverse: setup.layout.reverse });
+    : layoutQuads(slots.length, { macro: inst?.kind === 'loop' ? 'circle' : setup.layout.macro, reverse: setup.layout.reverse, gap: setup.layout.gap ?? 0.05 });
   return slots.map((slot, i) => {
     const quad = fitToSpan(quads[i], setup.layout.span);
     return { index: i, slot, quad, ...quadInfo(quad) };

@@ -10,11 +10,35 @@ except audio/camera/DOM, in Node (which is how they are tested).
 
 ```bash
 npm run serve        # then open http://localhost:8765/public/index.html
-npm test             # 31 tests, Node 18+
+npm test             # 34 tests, Node 18+
 ```
 
 On your own server, serve the whole `aumi-together-web/` folder (the page loads `../src/`),
 from any subdirectory, and use HTTPS so the camera and the on-disk sound cache work.
+
+## Screens, like AUMI for iOS
+
+The interface is screen based, not menu based, following the iOS app:
+
+- **Tab bar:** *Setup* (who is playing; load, save and choose setups), *Play AUMI*, *Instructions*
+  (the help page, generated from the control registry). The tab images are AUMI's own.
+- **Play AUMI:** the sound areas over the camera image, with AUMI's button column on the left:
+  *Looks*, *Instruments*, *Sounds*, *Video*, *Timing* open full screens (each with **Done**;
+  Escape also closes them); *CLEAR MIDI* stops everything.
+- **Looks** (ColoringViewController): choose *Cursor*, *Boxes* or *Backgr.*, then pick a color with
+  AUMI's color picker (a port of PickAFewColorsView: grays, then hue rows at 3 saturations ×
+  2 brightness levels, brightness warped toward light), and set *Opacity* (25–100%) and *Size*
+  (cursor 70–300 pt, box border 1–20 pt). Also the layout (AUMI's layout images, plus ring,
+  semicircle and spiral), *Reverse*, **Spacing** between sound areas (new; iOS was fixed at 5%),
+  names, lock, and video on/off. A preview shows all three colors and the cursor.
+- **Instruments** (ConfigViewiPad): the list with each instrument's AUMI icon, volume, cutoff,
+  ♫♫ / ♪ / |♪| polyphony, velocity range, MIDI, import and delete.
+- **Sounds** (SOViewController): number of notes (< slider >), scale, base note, and the sound
+  order (Clear, Restore, Silence, 🚫, ⬆︎, ⬇︎) for instruments made of separate sounds.
+- **Video** (VideoOptions) and **Timing** (QuantOptions).
+
+The cursor is AUMI's: a colored dot with a black edge, and `radio-t.png` in the middle (DotView).
+Light and dark mode use the iOS app's color sets. AUMI's images are in `public/img/`.
 
 ## Instruments are folders
 
@@ -58,13 +82,16 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 | | `src/audio/engine.js` | Web Audio: velocity layers, round robin, pitch from root note, poly/mono/splice, cutoff, envelopes, loops whose volume follows distance, Web MIDI out, "on the beat" timing |
 | Tracking | `src/trackers/trackers.js` | Tracker interface + Motion (frame difference), Color (AUMI rgb4 codes, so old `colorMap` strings still work), Face (Shape Detection API) |
 | | `src/camera/camera.js` | Camera or test video → small mirrored/zoomed frames for trackers |
-| UI | `src/ui/controls.js`, `controlDefs.js` | Every control has `id`, `title`, `icon`, `alt` (aria/tooltip), `help` (help page), `group`, `tags` |
+| UI | `src/ui/controls.js`, `controlDefs.js` | Every control has `id`, `title`, `icon` (emoji or one of AUMI's images), `alt` (aria/tooltip), `help` (help page), `group` (the screen it is on), `tags` |
+| | `src/ui/widgets.js` | iOS-style segmented controls, sliders, switches and selects, labelled from the registry |
+| | `src/ui/colorPicker.js` | AUMI's color picker (PickAFewColorsView port) and color helpers |
 | | `src/ui/searchList.js` | Search + sort + filter list with keyboard navigation |
 | | `src/storage/db.js` | IndexedDB: imported instruments, sample blobs, setups |
 
 ## Known gaps
 
-- Timing modes other than "now" and "last on the beat" (echo, mordent, walk, bach, saron) and chords are read from setups but not played yet.
+- Timing styles other than None and Last (Dotted, Echo, Up, Mordent, Walk, Bach, Saron) and chords are read from setups and shown on the Timing screen, but play like Last.
+- The Setup tab's Reports, Listen for Setups and Send Setup (networking) are not there yet.
 - Setups find instruments by name; AUMI 1.0/1.1 setups that use a numeric index map to this list's order, which may differ.
 - `Solfeggio/` was in AUMI's `Sounds/` but not in `instrumentslist.plist`; the index tool generated a melodic instrument file for it.
 - Downloading an instrument from a setup's `originURL` isn't wired up yet.

@@ -164,6 +164,7 @@ export function legacyToSetup(dict, fileName = '') {
       reverse: bool(E.layoutReverse),
       lock: bool(E.layoutLock),
       span: { w: num(E.targetSpanWidth, 0.95), h: num(E.targetSpanHeight, 0.4) },
+      gap: 0.05, // space between sound areas (AUMI iOS: fixed, bars are 95% wide)
       showNames: bool(E.showNames),
     },
     tracker: {
