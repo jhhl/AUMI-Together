@@ -9,75 +9,74 @@
 //   no dir, no "_"         -> "My Instrument" / "My Melodic"
 //   trailing integer 36..96 => also part of a melodic instrument (only if no holes)
 //   every file             => percussive instrument; > 3 files => loop instrument too
-//   relatives (⇔) are derived for any sampler with > 3 files
+//   relatives (⇔) are derived at run time for any sampler with > 3 files
+// An archive or folder that contains instrument files (*.aumiinst.json or an AUMI/Web
+// aumi-manifest.json) is read from those instead — no guessing from file names.
 
 import { readArchive, isJunkPath } from './archive.js';
 import { extname, stripExt, basename } from './bytes.js';
-import { makeInstrument, trailingInteger, deriveRelatives } from '../model/instrument.js';
+import { makeInstrument, trailingInteger } from '../model/instrument.js';
+import { readInstrumentFile, isInstrumentFile } from './instrumentFile.js';
 import { PLIST_TYPES } from '../model/legacyEnums.js';
 
 export const AUDIO_EXTENSIONS = ['mp3', 'aif', 'aiff', 'aac', 'wav', 'm4a', 'ogg', 'flac', 'caf'];
 export const isAudioPath = (p) => AUDIO_EXTENSIONS.includes(extname(p));
 
-// ---------------------------------------------------------------- built-in catalog
+// ---------------------------------------------------------------- legacy catalog (migration only)
 
 /**
- * Convert instrumentslist.plist (already parsed) into internal instruments.
+ * Convert AUMI iOS instrumentslist.plist (parsed) into instrument files, one per instrument,
+ * to be written into each instrument's sound folder. Used by tools/instruments.mjs; the app
+ * itself never reads the plist.
  * @param {object} dict parsed plist
- * @param {object} opts
- * @param {string} opts.soundsBaseURL URL that "Sounds/Piano" etc. are relative to
- * @param {(dir:string, name:string)=>string|null} [opts.resolveFile] returns actual file name with
- *   extension (AUMI tries mp3, aif, aiff, wav, m4a). Defaults to name + ".mp3".
+ * @param {(dir:string, name:string)=>string|null} resolveFile actual file name with extension
+ *   (AUMI tries mp3, aif, aiff, wav, m4a) or null when missing
+ * @returns {{files: {dir:string, fileName:string, instrument:object}[], warnings:string[]}}
+ *   instrument pool entries carry `file` (relative to `dir`), ready for toInstrumentFile()
  */
-export function catalogFromInstrumentList(dict, { soundsBaseURL = '', resolveFile } = {}) {
-  const out = [];
+export function instrumentsFromLegacyPlist(dict, resolveFile) {
+  const files = [];
   const warnings = [];
   for (const [name, d] of Object.entries(dict)) {
     const kind = PLIST_TYPES[d.type] ?? 'sampler';
-    const dir = String(d.file ?? '');
-    const names = Array.isArray(d.filenames) ? d.filenames.map(String) : [];
+    if (kind === 'midi') { warnings.push(`${name}: MIDI instrument is built into the app, not a sound folder`); continue; }
+    const dir = String(d.file ?? '').replace(/^Sounds\/?/, '');
+    const scalable = Boolean(d.scalable);
     const pool = [];
-    names.forEach((fname, i) => {
+    (Array.isArray(d.filenames) ? d.filenames.map(String) : []).forEach((fname, i) => {
       if (fname === 'Silence') { pool.push({ id: `s${i}`, name: fname, src: { silence: true } }); return; }
-      const file = resolveFile ? resolveFile(dir, fname) : `${fname}.mp3`;
+      const file = resolveFile(d.file, fname);
       if (!file) { warnings.push(`${name}: missing sound "${fname}"`); return; }
-      const scalable = Boolean(d.scalable);
       pool.push({
-        id: `s${i}`,
-        name: fname,
-        src: { url: joinURL(soundsBaseURL, dir, file) },
+        id: `s${i}`, name: fname, file, src: { file },
         ...(scalable ? { rootNote: trailingInteger(fname) } : {}),
+        ...(d.looping ? { loop: { start: 0, end: 0 } } : {}),
       });
     });
-    if (kind !== 'midi' && !pool.length) { warnings.push(`${name}: no sounds, skipped`); continue; }
-    out.push(makeInstrument({
+    if (!pool.length) { warnings.push(`${name}: no sounds, skipped`); continue; }
+    const instrument = makeInstrument({
       id: `builtin:${name}`,
-      kind,
-      scalable: Boolean(d.scalable),
-      user: false,
+      kind, scalable, user: false,
       midiLow: Number(d.midiLow ?? 36),
       midiHigh: Number(d.midiHi ?? d.midiHigh ?? 96),
+      translatesMIDIName: Boolean(d.translateMIDIName),
       order: Number(d.order ?? 1000),
       pool,
       metadata: {
         name, uinames: { default: name }, icon: d.icon ?? '', description: d.desc ?? '',
-        tags: ['built-in', kind, ...(d.scalable ? ['melodic'] : [])], author: 'AUMI / Deep Listening Institute',
+        tags: ['built-in', kind === 'sampler' ? (scalable ? 'melodic' : 'percussive') : kind],
+        author: 'AUMI / Deep Listening Institute',
+        comment: 'Converted from AUMI iOS instrumentslist.plist',
       },
-      source: { format: 'aumi-plist', file: dir },
-    }));
+      source: { format: 'aumi-plist' },
+    });
+    files.push({ dir, fileName: `${name}.aumiinst.json`, instrument });
   }
-  out.push(...deriveRelatives(out));
-  out.sort(byOrderThenName);
-  return { instruments: out, warnings };
+  return { files, warnings };
 }
 
 export function byOrderThenName(a, b) {
   return a.order - b.order || a.metadata.name.localeCompare(b.metadata.name);
-}
-
-function joinURL(...parts) {
-  return parts.filter(Boolean).map((p, i) => (i ? p.replace(/^\/+/, '') : p.replace(/\/+$/, '')))
-    .join('/').split('/').map((seg, i) => (i === 0 && /:$/.test(seg) ? seg : encodeURIComponent(decodeURIComponent(seg)))).join('/');
 }
 
 // ---------------------------------------------------------------- user instruments
@@ -157,8 +156,7 @@ export function harvestUserInstruments(paths, {
       }));
     }
   }
-  instruments.push(...deriveRelatives(instruments.filter((i) => i.kind === 'sampler')));
-  return instruments;
+  return instruments; // relative (⇔) versions are derived at run time
 }
 
 function hasHoles(sorted) {
@@ -178,14 +176,36 @@ export async function readAumiInst(bytes, { fileName = 'instrument.aumiinst', or
   const base = stripExt(basename(fileName));
   const audio = entries.filter((e) => !isJunkPath(e.path) && isAudioPath(e.path));
   if (!audio.length) warnings.push('Archive contains no audio files.');
-  const skipped = entries.filter((e) => !isJunkPath(e.path) && !isAudioPath(e.path));
+  const skipped = entries.filter((e) => !isJunkPath(e.path) && !isAudioPath(e.path) && !isInstrumentFile(e.path));
   if (skipped.length) warnings.push(`Ignored ${skipped.length} non-audio file(s).`);
+
+  const keyFor = (p) => `aumiinst:${base}/${p}`;
+
+  // Self-describing archive: use its instrument files
+  const manifests = entries.filter((e) => !isJunkPath(e.path) && isInstrumentFile(e.path));
+  if (manifests.length) {
+    const byPath = new Map(audio.map((e) => [e.path, e]));
+    const files = new Map();
+    const instruments = manifests.map((m) => {
+      const dir = m.path.includes('/') ? m.path.slice(0, m.path.lastIndexOf('/') + 1) : '';
+      return readInstrumentFile(m.data, {
+        user: true, fileName: m.path,
+        srcFor: (f) => {
+          const path = dir + f;
+          if (!byPath.has(path)) warnings.push(`${m.path}: sound "${f}" is not in the archive`);
+          else files.set(path, { key: keyFor(path), path, data: byPath.get(path).data });
+          return { blob: keyFor(path) };
+        },
+      });
+    });
+    for (const i of instruments) { i.id = `aumiinst:${base}:${i.id}`; i.source.url = originURL; }
+    return { instruments, files: [...files.values()], warnings };
+  }
 
   // Files at the archive root get grouped under the archive's name (AUMI unpacks into Documents,
   // so a root file "Frogs_60.mp3" already carries its name; a root "boing.mp3" would become
   // "My Instrument" there — we prefer the archive name).
   const paths = audio.map((e) => (e.path.includes('/') || e.path.includes('_') ? e.path : `${base}/${e.path}`));
-  const keyFor = (p) => `aumiinst:${base}/${p}`;
   const instruments = harvestUserInstruments(paths, {
     srcFor: (p) => ({ blob: keyFor(p) }), originURL, idPrefix: `aumiinst:${base}`,
   });

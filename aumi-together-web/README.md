@@ -10,14 +10,31 @@ except audio/camera/DOM, in Node (which is how they are tested).
 
 ```bash
 npm run serve        # then open http://localhost:8765/public/index.html
-npm test             # 29 tests, Node 18+
+npm test             # 31 tests, Node 18+
 ```
-
-The built-in AUMI sounds are included in `public/Sounds/`. To rebuild the catalog from an
-AUMI iOS checkout: `node tools/build-catalog.mjs /path/to/AUMI/AUMI --copy`.
 
 On your own server, serve the whole `aumi-together-web/` folder (the page loads `../src/`),
 from any subdirectory, and use HTTPS so the camera and the on-disk sound cache work.
+
+## Instruments are folders
+
+The built-in AUMI sounds (1,330 files, 48 MB) are in `public/Sounds/`.
+Each instrument is a folder of sounds plus one instrument file, `<Name>.aumiinst.json`, in
+the AUMI Together instrument format (sound paths relative to the file). A folder may hold
+several instruments that share sounds (e.g. `Waterphone/` has *Waterphone* and *Waterphone Loops*).
+`public/Sounds/index.json` lists them with just enough to show the list; an instrument file and
+its sounds are fetched only when the instrument is chosen. Relative (⇔) versions are derived at
+run time, not stored.
+
+```bash
+node tools/instruments.mjs index                                  # rebuild Sounds/index.json
+node tools/instruments.mjs migrate /path/to/AUMI/AUMI [--copy]    # one-time: instrumentslist.plist -> instrument files
+```
+
+To add an instrument to the server, drop a folder into `public/Sounds/` and run `index`. If it
+has no instrument file, one is written from AUMI's file-naming rules (numbered notes such as
+`60.mp3` make a melodic instrument). AUMI/Web `aumi-manifest.json` files are read as well.
+An `.aumiinst` archive that contains an instrument file uses it instead of the naming rules.
 
 `?simple=1` hides controls tagged `advanced` (the "customized UI" idea from *User Workflows*).
 
@@ -28,7 +45,8 @@ from any subdirectory, and use HTTPS so the camera and the on-disk sound cache w
 | Formats | `src/formats/plist.js` | XML **and binary** plist reader, XML writer |
 | | `src/formats/aumiSetup.js` | `.aumi` setups: AUMI iOS 1.0–1.5 (plist) and new JSON → one `Setup` object; export back to JSON or iOS 1.5 plist |
 | | `src/formats/archive.js` | `.aumiinst` containers: tar.gz (`tar -czf`), zip (Finder Compress), tar |
-| | `src/formats/aumiInst.js` | `instrumentslist.plist` catalog; AUMI file naming rules (`NAME_60.mp3`, melodic needs no gaps, loops and relative versions when there are more than 3 files) |
+| | `src/formats/instrumentFile.js` | Instrument files (`*.aumiinst.json`), AUMI/Web manifests, folder index |
+| | `src/formats/aumiInst.js` | `.aumiinst` archives; AUMI file naming rules (`NAME_60.mp3`, melodic needs no gaps, loops when there are more than 3 files); `instrumentslist.plist` migration |
 | | `src/formats/sfz.js` | SFZ (sforzando) → instrument: inheritance, note names, velocity layers, `seq_position` round robin, loops, attack/release |
 | | `src/formats/soundfont.js` | SF2 → one instrument per preset; PCM extracted to WAV blobs |
 | | `src/formats/exs.js` | EXS24 — **experimental**, offsets from community reverse engineering |
@@ -47,7 +65,8 @@ from any subdirectory, and use HTTPS so the camera and the on-disk sound cache w
 ## Known gaps
 
 - Timing modes other than "now" and "last on the beat" (echo, mordent, walk, bach, saron) and chords are read from setups but not played yet.
-- Built-in instruments found by name; AUMI 1.0/1.1 setups that use a numeric index map to this catalog's order, which may differ.
+- Setups find instruments by name; AUMI 1.0/1.1 setups that use a numeric index map to this list's order, which may differ.
+- `Solfeggio/` was in AUMI's `Sounds/` but not in `instrumentslist.plist`; the index tool generated a melodic instrument file for it.
 - Downloading an instrument from a setup's `originURL` isn't wired up yet.
 - The EXS reader has only been tested against a synthetic file, not a real Logic instrument.
 - Trackers run on the main thread; they are DOM-free so they can move into a Worker (*WebWorker structure*).

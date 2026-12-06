@@ -5,7 +5,10 @@
 //   round_robin: 0 first only, 1 serial, 2 scramble (no repeats until all used), 3 random
 
 import { scaleNamed } from './scales.js';
-import { midiNoteName, regionsFor, isMultisample } from './instrument.js';
+import { midiNoteName, regionsFor, isMultisample, trailingInteger } from './instrument.js';
+
+/** Slot label: note name for instruments whose sound names are MIDI numbers (translatesMIDIName). */
+const labelFor = (inst, name) => (inst.translatesMIDIName && /\d+$/.test(name) ? midiNoteName(trailingInteger(name)) : name);
 
 export const PROXIMITY_MAX = 16; // AUMI 1.2 raised loop sounds to 16
 export const RELATIVE_COUNT = 4;
@@ -56,7 +59,7 @@ export function orderedPool(inst, assignment = []) {
 function percussiveSlots(inst, setup, maxNotes) {
   const pool = orderedPool(inst, setup.instrument.assignment);
   return pool.slice(0, maxNotes).map((p, index) => ({
-    index, midi_note: 36 + index, uiname: p.name, sources: p.src?.silence ? [] : [p.id],
+    index, midi_note: 36 + index, uiname: labelFor(inst, p.name), sources: p.src?.silence ? [] : [p.id],
     round_robin: 0, volume: 1, pan: 0, blank: false, silence: Boolean(p.src?.silence),
   }));
 }
@@ -65,7 +68,7 @@ function proximitySlots(inst, setup, maxNotes) {
   const pool = orderedPool(inst, setup.instrument.assignment);
   const n = Math.min(PROXIMITY_MAX, maxNotes, pool.length);
   return pool.slice(0, n).map((p, index) => ({
-    index, midi_note: index, uiname: p.name, sources: [p.id], round_robin: 0, volume: 1, pan: 0, blank: false, loop: true,
+    index, midi_note: index, uiname: labelFor(inst, p.name), sources: [p.id], round_robin: 0, volume: 1, pan: 0, blank: false, loop: true,
   }));
 }
 
@@ -74,7 +77,7 @@ function relativeSlots(inst, setup) {
   if (pool.length < RELATIVE_COUNT) return [];
   return pool.slice(0, RELATIVE_COUNT).map((p, index) => ({
     index, midi_note: index,
-    uiname: inst.translatesMIDIName ? midiNoteName(Number(p.name)) : p.name,
+    uiname: labelFor(inst, p.name),
     sources: [p.id], round_robin: 0, volume: 1, pan: 0, blank: false,
   }));
 }

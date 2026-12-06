@@ -144,7 +144,10 @@ export class SoundEngine {
     const loop = entry.loop ?? (entry.loopFrames && {
       start: entry.loopFrames.start / buffer.sampleRate, end: entry.loopFrames.end / buffer.sampleRate,
     });
-    if (loop && loop.end > loop.start) { src.loop = true; src.loopStart = loop.start; src.loopEnd = loop.end; }
+    if (loop) {
+      src.loop = true; // end 0 = whole sound (AUMI "looping" instruments sustain while held)
+      if (loop.end > loop.start) { src.loopStart = loop.start; src.loopEnd = loop.end; }
+    }
 
     const g = ctx.createGain();
     const level = vel * (slot.volume ?? 1) * dbToGain(entry.gain ?? 0);

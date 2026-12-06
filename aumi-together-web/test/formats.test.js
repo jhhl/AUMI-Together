@@ -8,7 +8,9 @@ import {
   parseSetup, writeLegacySetup, writeSetupJSON, legacyColorToCss, cssColorToLegacy, parseColorMap, colorMapToString,
 } from '../src/formats/aumiSetup.js';
 import { readArchive, archiveKind } from '../src/formats/archive.js';
-import { readAumiInst, harvestUserInstruments, catalogFromInstrumentList } from '../src/formats/aumiInst.js';
+import { readAumiInst, harvestUserInstruments, instrumentsFromLegacyPlist } from '../src/formats/aumiInst.js';
+import { toInstrumentFile, readInstrumentFile, summarize, encodePath } from '../src/formats/instrumentFile.js';
+import { relativeOf, canBeRelative } from '../src/model/instrument.js';
 import { sfzToInstrument, sfzNote } from '../src/formats/sfz.js';
 import { parseSoundFont, soundFontPresetToInstrument } from '../src/formats/soundfont.js';
 import { parseExs, exsToInstrument } from '../src/formats/exs.js';
@@ -101,7 +103,9 @@ for (const [file, kind] of [['Frogs.aumiinst', 'gzip'], ['Frogs-finder.aumiinst'
     assert.ok(entries.some((e) => e.path === 'Frogs/Frogs_60.mp3'));
     const { instruments, files, warnings } = await readAumiInst(bytes, { fileName: file });
     const byKind = Object.fromEntries(instruments.map((i) => [`${i.metadata.name}/${i.dit}`, i]));
-    assert.deepEqual(Object.keys(byKind).sort(), ['Frogs REL/user-relative', 'Frogs/user-loop', 'Frogs/user-melodic', 'Frogs/user-percussive']);
+    assert.deepEqual(Object.keys(byKind).sort(), ['Frogs/user-loop', 'Frogs/user-melodic', 'Frogs/user-percussive']);
+    assert.ok(canBeRelative(byKind['Frogs/user-percussive']), 'relative version is derived at run time');
+    assert.equal(relativeOf(byKind['Frogs/user-percussive']).dit, 'user-relative');
     const mel = byKind['Frogs/user-melodic'];
     assert.equal(mel.midiLow, 60);
     assert.equal(mel.midiHigh, 62);
@@ -119,23 +123,63 @@ test('harvest: holes disqualify melodic; root files use My Instrument', () => {
   assert.deepEqual(names, ['Bell/user-percussive', 'My Instrument/user-percussive']);
 });
 
-test('built-in catalog from instrumentslist.plist dictionary', () => {
+test('migration: instrumentslist.plist -> one instrument file per sound folder', () => {
   const dict = {
     Piano: { icon: '🎹', type: 'samples', file: 'Sounds/Piano', order: 10, midiLow: 36, midiHi: '38', scalable: true, filenames: ['036', '037', '038'] },
-    Cats: { icon: '🐱', type: 'samples', file: 'Sounds/Cats', order: 40, filenames: ['Aeow', 'Kitten 1', 'Kitten 2', 'Mmerr'] },
-    Loops: { type: 'proximity', file: 'Sounds/Loops', order: 60, filenames: ['a', 'b'] },
-    MIDI: { type: 'midi', order: 90, midiLow: 0, midiHi: 127 },
+    Fifths: { type: 'samples', file: 'Sounds/Fifth Loops', order: 16, scalable: true, looping: true, filenames: ['036'] },
+    'Fifth Loops': { type: 'proximity', file: 'Sounds/Fifth Loops', order: 252, translateMIDIName: true, filenames: ['060', '067'] },
+    Cats: { type: 'samples', file: 'Sounds/Cats', order: 40, filenames: ['Aeow', 'Kitten 1', 'Gone'] },
+    MIDI: { type: 'midi', file: 'Sounds/MusicBox', order: 90 },
   };
-  const { instruments } = catalogFromInstrumentList(dict, { soundsBaseURL: 'https://x.test/aumi' });
-  const piano = instruments.find((i) => i.id === 'builtin:Piano');
-  assert.equal(piano.dit, 'melodic');
-  assert.equal(piano.midiHigh, 38);
-  assert.equal(piano.pool[1].src.url, 'https://x.test/aumi/Sounds/Piano/037.mp3');
-  assert.equal(instruments.find((i) => i.id === 'builtin:Cats').pool[1].src.url, 'https://x.test/aumi/Sounds/Cats/Kitten%201.mp3');
-  assert.equal(instruments.find((i) => i.id === 'builtin:Loops').dit, 'loop');
-  assert.equal(instruments.find((i) => i.id === 'builtin:MIDI').dit, 'midi');
-  assert.ok(instruments.find((i) => i.metadata.name === 'Cats REL'));
-  assert.deepEqual(instruments.map((i) => i.order), [...instruments.map((i) => i.order)].sort((a, b) => a - b));
+  const { files, warnings } = instrumentsFromLegacyPlist(dict, (dir, name) => (name === 'Gone' ? null : `${name}.mp3`));
+  const by = Object.fromEntries(files.map((f) => [f.instrument.metadata.name, f]));
+  assert.deepEqual(files.map((f) => `${f.dir}/${f.fileName}`).sort(),
+    ['Cats/Cats.aumiinst.json', 'Fifth Loops/Fifth Loops.aumiinst.json', 'Fifth Loops/Fifths.aumiinst.json', 'Piano/Piano.aumiinst.json']);
+  assert.ok(warnings.some((w) => /Gone/.test(w)));
+  assert.ok(warnings.some((w) => /MIDI/.test(w)));
+  assert.equal(by.Piano.instrument.midiHigh, 38);
+  assert.deepEqual(by.Fifths.instrument.pool[0].loop, { start: 0, end: 0 }, 'AUMI "looping" sustains');
+  assert.equal(by['Fifth Loops'].instrument.translatesMIDIName, true);
+
+  // written file has relative paths and no runtime fields
+  const file = toInstrumentFile(by.Cats.instrument);
+  assert.equal(file.dit, undefined);
+  assert.equal(file.user, undefined);
+  assert.deepEqual(file.pool.map((p) => p.file), ['Aeow.mp3', 'Kitten 1.mp3']);
+  assert.ok(file.pool.every((p) => !p.src));
+
+  // read back from a server folder: sounds resolve next to the file
+  const base = 'https://x.test/aumi/Sounds/Cats/Cats.aumiinst.json';
+  const inst = readInstrumentFile(JSON.stringify(file), { srcFor: (f) => ({ url: new URL(encodePath(f), base).href }) });
+  assert.equal(inst.dit, 'percussive');
+  assert.equal(inst.pool[1].src.url, 'https://x.test/aumi/Sounds/Cats/Kitten%201.mp3');
+  const sum = summarize(inst, 'Cats/Cats.aumiinst.json');
+  assert.equal(sum.count, 2);
+  assert.equal(sum.pool, undefined);
+});
+
+test('AUMI/Web (AUMI-o) aumi-manifest.json is accepted', () => {
+  const toy = readInstrumentFile({ version: '1.0', name: 'Toy Piano', sounds: ['49.mp3', '48.mp3', '50.mp3'] }, { srcFor: (f) => ({ file: f }) });
+  assert.equal(toy.dit, 'melodic');
+  assert.deepEqual([toy.midiLow, toy.midiHigh], [48, 50]);
+  assert.deepEqual(toy.pool.map((p) => p.src.file), ['48.mp3', '49.mp3', '50.mp3']);
+  const kitchen = readInstrumentFile({ version: '1.0', name: 'Kitchen', sounds: ['Pot 01.mp3', 'Skillet 05.mp3'] }, { srcFor: (f) => ({ file: f }) });
+  assert.equal(kitchen.dit, 'percussive');
+  assert.deepEqual(kitchen.pool.map((p) => p.name), ['Pot 01', 'Skillet 05']);
+});
+
+test('self-describing .aumiinst uses its instrument file, not naming rules', async () => {
+  const { instruments, files, warnings } = await readAumiInst(fx('Peepers-manifest.aumiinst'), { fileName: 'Peepers-manifest.aumiinst' });
+  assert.equal(instruments.length, 1);
+  const inst = instruments[0];
+  assert.equal(inst.metadata.name, 'Spring Peepers');
+  assert.equal(inst.metadata.description.es, 'Dos pitidos');
+  assert.equal(inst.dit, 'user-percussive');
+  assert.deepEqual(inst.pool.map((p) => p.src.blob), [
+    'aumiinst:Peepers-manifest/Peepers/high peep.mp3', 'aumiinst:Peepers-manifest/Peepers/low peep.mp3', 'aumiinst:Peepers-manifest/Peepers/missing.mp3']);
+  assert.equal(files.length, 2);
+  assert.ok(warnings.some((w) => /missing\.mp3/.test(w)));
+  assert.ok(!warnings.some((w) => /non-audio/.test(w)));
 });
 
 // ---------------------------------------------------------------- SFZ

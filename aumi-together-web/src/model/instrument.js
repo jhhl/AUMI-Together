@@ -3,7 +3,7 @@
 // Everything that can be played (legacy AUMI instruments, .aumiinst user instruments,
 // SFZ / SoundFont / EXS imports) is converted to this one JSON-serializable shape.
 // Sample bytes are NOT embedded; each pool entry has a `src` the SampleCache resolves:
-//   { url: "sounds/Piano/060.mp3" }   fetched lazily, cached in Cache Storage
+//   { url: "Sounds/Piano/060.mp3" }   fetched lazily, cached in Cache Storage
 //   { blob: "aumiinst:Frogs/Frogs_60.mp3" }   bytes stored in IndexedDB by the importer
 //
 // {
@@ -12,13 +12,14 @@
 //   scalable,            // melodic: slots follow a scale from a base note
 //   user,                // user-supplied (affects DIT / icon)
 //   dit,                 // derived type id: 'melodic' | 'user-percussive' | ...
-//   midiLow, midiHigh, translatesMIDIName, order,
+//   midiLow, midiHigh, translatesMIDIName (slot names are MIDI numbers), order,
 //   envelope: { attack, release } (seconds, optional — AUMI Sings style ASR),
 //   pool: [ PoolEntry ],
 //   source: { format, file?, url? }
 // }
 // PoolEntry: { id, name, src, rootNote?, keyRange?:[lo,hi], velRange?:[lo,hi],
-//              tune? (cents), gain? (dB), pan? (-1..1), loop?: {start,end} (sec),
+//              tune? (cents), gain? (dB), pan? (-1..1),
+//              loop?: {start,end} (sec; end 0 = loop the whole sound, AUMI "looping"),
 //              offset?: {start,end} (sec), seq?: {length, position} }
 
 import { makeMetadata } from './metadata.js';
@@ -72,22 +73,25 @@ export function isMultisample(inst) {
 }
 
 /** Make the ⇔ "REL" relative variants AUMI builds for samplers with more than 3 files. */
-export function deriveRelatives(instruments, relSuffix = ' REL') {
-  return instruments
-    .filter((i) => i.kind === 'sampler' && i.pool.length > 3 && !isMultisample(i))
-    .map((i) => makeInstrument({
-      id: `${i.id}~rel`,
-      kind: 'relative',
-      user: i.user,
-      scalable: false,
-      translatesMIDIName: i.scalable,
-      midiLow: i.midiLow,
-      midiHigh: i.midiHigh,
-      order: i.order + 300,
-      pool: i.pool,
-      metadata: { ...i.metadata, name: i.metadata.name + relSuffix, uinames: { default: i.metadata.name + relSuffix } },
-      source: { ...i.source, derivedFrom: i.id },
-    }));
+export const REL_SUFFIX = ' REL';
+/** AUMI only offers a relative (⇔) version of plain samplers with more than 3 sounds. */
+export const canBeRelative = (i) => i.kind === 'sampler' && (i.count ?? i.pool.length) > 3 && !(i.multisample ?? isMultisample(i));
+
+/** The relative (⇔) play mode of a sampler. Relatives are derived at run time, never stored. */
+export function relativeOf(i) {
+  return makeInstrument({
+    id: `${i.id}~rel`,
+    kind: 'relative',
+    user: i.user,
+    scalable: false,
+    translatesMIDIName: i.scalable,
+    midiLow: i.midiLow,
+    midiHigh: i.midiHigh,
+    order: i.order + 300,
+    pool: i.pool,
+    metadata: { ...i.metadata, name: i.metadata.name + REL_SUFFIX, uinames: { default: i.metadata.name + REL_SUFFIX } },
+    source: { ...i.source, derivedFrom: i.id },
+  });
 }
 
 export const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];

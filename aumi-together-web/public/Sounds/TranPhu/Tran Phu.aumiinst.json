@@ -1,0 +1,68 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Tran Phu",
+ "metadata": {
+  "version": 1,
+  "name": "Tran Phu",
+  "uinames": {
+   "default": "Tran Phu"
+  },
+  "icon": "🚚",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: Vietnamese street"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 253,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "drive by",
+   "file": "drive by.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "loudspeaker",
+   "file": "loudspeaker.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "more beeps",
+   "file": "more beeps.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "motorcycle",
+   "file": "motorcycle.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "two beeps",
+   "file": "two beeps.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "drive by",
+   "file": "drive by.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

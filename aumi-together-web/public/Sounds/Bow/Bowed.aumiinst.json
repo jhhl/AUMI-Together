@@ -1,0 +1,404 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Bowed",
+ "metadata": {
+  "version": 1,
+  "name": "Bowed",
+  "uinames": {
+   "default": "Bowed"
+  },
+  "icon": "🎻",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "FM bowing"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "melodic"
+  ],
+  "created": "2026-12-06T19:32:55.641Z",
+  "modified": "2026-12-06T19:32:55.641Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": true,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 15,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "036",
+   "file": "036.mp3",
+   "rootNote": 36
+  },
+  {
+   "id": "s1",
+   "name": "037",
+   "file": "037.mp3",
+   "rootNote": 37
+  },
+  {
+   "id": "s2",
+   "name": "038",
+   "file": "038.mp3",
+   "rootNote": 38
+  },
+  {
+   "id": "s3",
+   "name": "039",
+   "file": "039.mp3",
+   "rootNote": 39
+  },
+  {
+   "id": "s4",
+   "name": "040",
+   "file": "040.mp3",
+   "rootNote": 40
+  },
+  {
+   "id": "s5",
+   "name": "041",
+   "file": "041.mp3",
+   "rootNote": 41
+  },
+  {
+   "id": "s6",
+   "name": "042",
+   "file": "042.mp3",
+   "rootNote": 42
+  },
+  {
+   "id": "s7",
+   "name": "043",
+   "file": "043.mp3",
+   "rootNote": 43
+  },
+  {
+   "id": "s8",
+   "name": "044",
+   "file": "044.mp3",
+   "rootNote": 44
+  },
+  {
+   "id": "s9",
+   "name": "045",
+   "file": "045.mp3",
+   "rootNote": 45
+  },
+  {
+   "id": "s10",
+   "name": "046",
+   "file": "046.mp3",
+   "rootNote": 46
+  },
+  {
+   "id": "s11",
+   "name": "047",
+   "file": "047.mp3",
+   "rootNote": 47
+  },
+  {
+   "id": "s12",
+   "name": "048",
+   "file": "048.mp3",
+   "rootNote": 48
+  },
+  {
+   "id": "s13",
+   "name": "049",
+   "file": "049.mp3",
+   "rootNote": 49
+  },
+  {
+   "id": "s14",
+   "name": "050",
+   "file": "050.mp3",
+   "rootNote": 50
+  },
+  {
+   "id": "s15",
+   "name": "051",
+   "file": "051.mp3",
+   "rootNote": 51
+  },
+  {
+   "id": "s16",
+   "name": "052",
+   "file": "052.mp3",
+   "rootNote": 52
+  },
+  {
+   "id": "s17",
+   "name": "053",
+   "file": "053.mp3",
+   "rootNote": 53
+  },
+  {
+   "id": "s18",
+   "name": "054",
+   "file": "054.mp3",
+   "rootNote": 54
+  },
+  {
+   "id": "s19",
+   "name": "055",
+   "file": "055.mp3",
+   "rootNote": 55
+  },
+  {
+   "id": "s20",
+   "name": "056",
+   "file": "056.mp3",
+   "rootNote": 56
+  },
+  {
+   "id": "s21",
+   "name": "057",
+   "file": "057.mp3",
+   "rootNote": 57
+  },
+  {
+   "id": "s22",
+   "name": "058",
+   "file": "058.mp3",
+   "rootNote": 58
+  },
+  {
+   "id": "s23",
+   "name": "059",
+   "file": "059.mp3",
+   "rootNote": 59
+  },
+  {
+   "id": "s24",
+   "name": "060",
+   "file": "060.mp3",
+   "rootNote": 60
+  },
+  {
+   "id": "s25",
+   "name": "061",
+   "file": "061.mp3",
+   "rootNote": 61
+  },
+  {
+   "id": "s26",
+   "name": "062",
+   "file": "062.mp3",
+   "rootNote": 62
+  },
+  {
+   "id": "s27",
+   "name": "063",
+   "file": "063.mp3",
+   "rootNote": 63
+  },
+  {
+   "id": "s28",
+   "name": "064",
+   "file": "064.mp3",
+   "rootNote": 64
+  },
+  {
+   "id": "s29",
+   "name": "065",
+   "file": "065.mp3",
+   "rootNote": 65
+  },
+  {
+   "id": "s30",
+   "name": "066",
+   "file": "066.mp3",
+   "rootNote": 66
+  },
+  {
+   "id": "s31",
+   "name": "067",
+   "file": "067.mp3",
+   "rootNote": 67
+  },
+  {
+   "id": "s32",
+   "name": "068",
+   "file": "068.mp3",
+   "rootNote": 68
+  },
+  {
+   "id": "s33",
+   "name": "069",
+   "file": "069.mp3",
+   "rootNote": 69
+  },
+  {
+   "id": "s34",
+   "name": "070",
+   "file": "070.mp3",
+   "rootNote": 70
+  },
+  {
+   "id": "s35",
+   "name": "071",
+   "file": "071.mp3",
+   "rootNote": 71
+  },
+  {
+   "id": "s36",
+   "name": "072",
+   "file": "072.mp3",
+   "rootNote": 72
+  },
+  {
+   "id": "s37",
+   "name": "073",
+   "file": "073.mp3",
+   "rootNote": 73
+  },
+  {
+   "id": "s38",
+   "name": "074",
+   "file": "074.mp3",
+   "rootNote": 74
+  },
+  {
+   "id": "s39",
+   "name": "075",
+   "file": "075.mp3",
+   "rootNote": 75
+  },
+  {
+   "id": "s40",
+   "name": "076",
+   "file": "076.mp3",
+   "rootNote": 76
+  },
+  {
+   "id": "s41",
+   "name": "077",
+   "file": "077.mp3",
+   "rootNote": 77
+  },
+  {
+   "id": "s42",
+   "name": "078",
+   "file": "078.mp3",
+   "rootNote": 78
+  },
+  {
+   "id": "s43",
+   "name": "079",
+   "file": "079.mp3",
+   "rootNote": 79
+  },
+  {
+   "id": "s44",
+   "name": "080",
+   "file": "080.mp3",
+   "rootNote": 80
+  },
+  {
+   "id": "s45",
+   "name": "081",
+   "file": "081.mp3",
+   "rootNote": 81
+  },
+  {
+   "id": "s46",
+   "name": "082",
+   "file": "082.mp3",
+   "rootNote": 82
+  },
+  {
+   "id": "s47",
+   "name": "083",
+   "file": "083.mp3",
+   "rootNote": 83
+  },
+  {
+   "id": "s48",
+   "name": "084",
+   "file": "084.mp3",
+   "rootNote": 84
+  },
+  {
+   "id": "s49",
+   "name": "085",
+   "file": "085.mp3",
+   "rootNote": 85
+  },
+  {
+   "id": "s50",
+   "name": "086",
+   "file": "086.mp3",
+   "rootNote": 86
+  },
+  {
+   "id": "s51",
+   "name": "087",
+   "file": "087.mp3",
+   "rootNote": 87
+  },
+  {
+   "id": "s52",
+   "name": "088",
+   "file": "088.mp3",
+   "rootNote": 88
+  },
+  {
+   "id": "s53",
+   "name": "089",
+   "file": "089.mp3",
+   "rootNote": 89
+  },
+  {
+   "id": "s54",
+   "name": "090",
+   "file": "090.mp3",
+   "rootNote": 90
+  },
+  {
+   "id": "s55",
+   "name": "091",
+   "file": "091.mp3",
+   "rootNote": 91
+  },
+  {
+   "id": "s56",
+   "name": "092",
+   "file": "092.mp3",
+   "rootNote": 92
+  },
+  {
+   "id": "s57",
+   "name": "093",
+   "file": "093.mp3",
+   "rootNote": 93
+  },
+  {
+   "id": "s58",
+   "name": "094",
+   "file": "094.mp3",
+   "rootNote": 94
+  },
+  {
+   "id": "s59",
+   "name": "095",
+   "file": "095.mp3",
+   "rootNote": 95
+  },
+  {
+   "id": "s60",
+   "name": "096",
+   "file": "096.mp3",
+   "rootNote": 96
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

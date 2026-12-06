@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/",
-    "catalog": "node tools/build-catalog.mjs",
+    "instruments:index": "node tools/instruments.mjs index",
+    "instruments:migrate": "node tools/instruments.mjs migrate",
     "serve": "python3 -m http.server 8765 --bind 127.0.0.1"
   },
   "engines": { "node": ">=18" }

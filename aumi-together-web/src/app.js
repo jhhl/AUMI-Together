@@ -5,6 +5,7 @@
 
 import { parseSetup, defaultSetup, writeSetupJSON, writeLegacySetup } from './formats/aumiSetup.js';
 import { readAumiInst, harvestUserInstruments, isAudioPath, byOrderThenName } from './formats/aumiInst.js';
+import { readInstrumentFile, summarize, encodePath, INDEX_TYPE } from './formats/instrumentFile.js';
 import { sfzToInstrument } from './formats/sfz.js';
 import { parseSoundFont, soundFontPresetToInstrument } from './formats/soundfont.js';
 import { exsToInstrument, isExs } from './formats/exs.js';
@@ -15,7 +16,7 @@ import { localized } from './model/metadata.js';
 import { SCALES } from './model/scales.js';
 import { buildSlots } from './model/soundOrder.js';
 import { buildAreas, hitTest, LAYOUT_MACROS } from './model/layout.js';
-import { midiNoteName } from './model/instrument.js';
+import { midiNoteName, relativeOf, canBeRelative, REL_SUFFIX } from './model/instrument.js';
 import { SampleCache, browserByteLoader, clearDiskCache, srcKey } from './audio/sampleCache.js';
 import { SoundEngine, EventScheduler } from './audio/engine.js';
 import { TRACKER_INFO, makeTracker } from './trackers/trackers.js';
@@ -70,16 +71,50 @@ function status(msg, ms = 5000) {
 }
 
 // ---------------------------------------------------------------- instruments
+// The list holds lightweight entries (index summaries). An entry's instrument file and its
+// sounds are only fetched when it is chosen: entry.load() -> instrument.
+
+const SOUNDS_URL = new URL('./Sounds/', document.baseURI);
+const fileCache = new Map();
+
+/** Fetch an instrument file; its sounds are relative to the file's own URL. */
+function loadInstrumentFile(url) {
+  if (!fileCache.has(url)) {
+    fileCache.set(url, fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`${r.status} ${url}`);
+      return r.json();
+    }).then((json) => readInstrumentFile(json, { fileName: url, srcFor: (f) => ({ url: new URL(encodePath(f), url).href }) }))
+      .catch((e) => { fileCache.delete(url); throw e; }));
+  }
+  return fileCache.get(url);
+}
+
+/** Entry + its derived relative (⇔) entry. */
+function withRelative(entry) {
+  if (!canBeRelative(entry)) return [entry];
+  const name = entry.metadata.name + REL_SUFFIX;
+  return [entry, {
+    ...entry, id: `${entry.id}~rel`, kind: 'relative', scalable: false, order: entry.order + 300,
+    dit: entry.user ? 'user-relative' : 'relative', derived: true,
+    metadata: { ...entry.metadata, name, uinames: { default: name } },
+    load: async () => relativeOf(await entry.load()),
+  }];
+}
+
+const importedEntry = (inst) => ({ ...summarize(inst, null), user: true, load: async () => inst, instrument: inst });
 
 async function loadCatalog() {
   try {
-    const res = await fetch(new URL('./catalog/instruments.json', document.baseURI));
-    const cat = await res.json();
-    state.builtins = cat.instruments;
+    const res = await fetch(new URL('index.json', SOUNDS_URL));
+    const index = await res.json();
+    if (index.type !== INDEX_TYPE) throw new Error('not an instrument index');
+    state.builtins = index.instruments
+      .flatMap((sum) => withRelative({ ...sum, user: false, load: () => loadInstrumentFile(new URL(encodePath(sum.path), SOUNDS_URL).href) }))
+      .sort(byOrderThenName);
   } catch (e) {
-    status('Built-in catalog not found. Run tools/build-catalog.mjs (see README).', 0);
+    status(`Instrument index not found (${e.message}). Run: node tools/instruments.mjs index`, 0);
   }
-  try { state.imported = (await instrumentsStore.values()).sort(byOrderThenName); } catch { state.imported = []; }
+  try { state.imported = (await instrumentsStore.values()).flatMap((i) => withRelative(importedEntry(i))).sort(byOrderThenName); } catch { state.imported = []; }
 }
 
 function findInstrument({ name, dit, legacyIndex }) {
@@ -89,13 +124,18 @@ function findInstrument({ name, dit, legacyIndex }) {
   return null;
 }
 
-function selectInstrument(inst, { keepAssignment = false } = {}) {
+let selecting = 0;
+async function selectInstrument(entry, { keepAssignment = false } = {}) {
+  const ticket = ++selecting;
+  let inst;
+  try { inst = await entry.load(); } catch (e) { status(`Could not load ${entry.metadata.name}: ${e.message}`, 8000); return; }
+  if (ticket !== selecting) return; // a newer choice won
   state.inst = inst;
   state.setup.instrument.name = inst.metadata.name;
   state.setup.instrument.dit = inst.dit;
   if (!keepAssignment) state.setup.instrument.assignment = [];
   rebuild();
-  instList?.setSelected(inst.id);
+  instList?.setSelected(entry.id);
   prefsStore.put('lastSetup', state.setup).catch(() => {});
 }
 
@@ -221,23 +261,24 @@ async function importFiles(fileList) {
   }
   let count = 0;
   for (const r of results) { await saveImport(r); count += r.instruments.length; }
-  state.imported = (await instrumentsStore.values()).sort(byOrderThenName);
+  state.imported = (await instrumentsStore.values()).flatMap((i) => withRelative(importedEntry(i))).sort(byOrderThenName);
   instList.setItems(allInstruments());
   const first = results[0]?.instruments[0];
-  if (first) selectInstrument(state.imported.find((i) => i.id === first.id) ?? first);
+  if (first) selectInstrument(state.imported.find((i) => i.id === first.id));
   status([`Imported ${count} instrument(s).`, ...log].join('\n'), log.length ? 15000 : 5000);
   requestPersistence();
 }
 
-async function deleteInstrument(inst) {
-  if (!inst.user || inst.id.startsWith('builtin:')) return;
-  const keys = inst.pool.map((p) => p.src?.blob).filter(Boolean);
-  const stillUsed = new Set(state.imported.filter((i) => i.id !== inst.id).flatMap((i) => i.pool.map((p) => p.src?.blob)));
-  for (const k of keys) if (!stillUsed.has(k)) await blobStore.delete(k);
+async function deleteInstrument(entry) {
+  const inst = entry.instrument;
+  if (!inst || entry.derived) return;
+  const others = state.imported.filter((i) => i.instrument && i.id !== inst.id).map((i) => i.instrument);
+  const stillUsed = new Set(others.flatMap((i) => i.pool.map((p) => p.src?.blob)));
+  for (const k of inst.pool.map((p) => p.src?.blob).filter(Boolean)) if (!stillUsed.has(k)) await blobStore.delete(k);
   await instrumentsStore.delete(inst.id);
-  state.imported = state.imported.filter((i) => i.id !== inst.id);
+  state.imported = state.imported.filter((i) => i.id !== inst.id && i.id !== `${inst.id}~rel`);
   instList.setItems(allInstruments());
-  if (state.inst?.id === inst.id) selectInstrument(state.builtins[0]);
+  if (state.inst?.id === inst.id || state.inst?.id === `${inst.id}~rel`) selectInstrument(state.builtins[0]);
 }
 
 // ---------------------------------------------------------------- trackers & cursor
@@ -386,8 +427,7 @@ function draw() {
     if (showNames) {
       g.fillStyle = '#fff';
       g.font = `${Math.max(11, Math.min(18, a.bbox.w * W / 6))}px system-ui`;
-      const label = state.inst.translatesMIDIName && /^\d+$/.test(a.slot.uiname) ? midiNoteName(Number(a.slot.uiname)) : a.slot.uiname;
-      g.fillText(label, a.center.x * W, a.center.y * H, a.bbox.w * W - 4);
+      g.fillText(a.slot.uiname, a.center.x * W, a.center.y * H, a.bbox.w * W - 4);
     }
   }
 
@@ -492,7 +532,7 @@ function buildPanel() {
       { id: 'order', title: 'AUMI order', compare: byOrderThenName },
       { id: 'name', title: 'Name', compare: (a, b) => a.metadata.name.localeCompare(b.metadata.name) },
       { id: 'type', title: 'Type', compare: (a, b) => DITS.indexOf(a.dit) - DITS.indexOf(b.dit) || byOrderThenName(a, b) },
-      { id: 'size', title: 'Number of sounds', compare: (a, b) => a.pool.length - b.pool.length },
+      { id: 'size', title: 'Number of sounds', compare: (a, b) => a.count - b.count },
     ],
     filters: [...dits.map((d) => ({ id: d, title: d === 'midi' ? 'MIDI' : `${DIT_ICONS[DITS.indexOf(d)]} ${d}`, test: (i) => i.dit.replace('user-', '') === d })),
       { id: 'mine', title: '😀 mine', test: (i) => i.user }],
@@ -501,8 +541,8 @@ function buildPanel() {
         el('span', { className: 'ic', textContent: i.metadata.icon || DIT_ICONS[DITS.indexOf(i.dit)] }),
         el('span', {}, el('div', { className: 'nm', textContent: localized(i.metadata.uinames) || i.metadata.name }),
           el('div', { className: 'sub', textContent: `${DIT_ICONS[DITS.indexOf(i.dit)]} ${i.dit}${localized(i.metadata.description) ? ` · ${localized(i.metadata.description)}` : ''}` })),
-        el('span', { className: 'meta', textContent: `${i.pool.length} sounds` }));
-      if (i.user && !i.id.includes('~rel')) {
+        el('span', { className: 'meta', textContent: `${i.count} sounds` }));
+      if (i.instrument && !i.derived) {
         const del = controls.button('inst.delete', (e) => { e.stopPropagation(); deleteInstrument(i); }, { showTitle: false });
         row.append(del);
         row.style.gridTemplateColumns = '2.2em 1fr auto auto';
