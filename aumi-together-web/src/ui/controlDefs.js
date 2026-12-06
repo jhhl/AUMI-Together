@@ -23,8 +23,8 @@ export const CONTROL_DEFS = [
     help: 'Opens the Sound Order screen: how many sounds are on the screen and which ones, in what order. Not shown for melodic instruments, whose notes come from the scale (set on the Instruments screen).' },
   { id: 'play.camera', group: 'Play screen', title: 'Camera & Trackers', alt: 'Camera source and picture, and how movement moves the cursor',
     help: 'Opens the Video Camera and Trackers screen: which camera, resolution, zoom, rotation, mirroring, brightness and contrast, hiding the video, and the tracker with its own settings.' },
-  { id: 'play.timing', group: 'Play screen', title: 'Timing', alt: 'When sounds play: now or on the beat',
-    help: 'Opens the Timing screen: timing style and tempo.' },
+  { id: 'play.timing', group: 'Play screen', title: 'Timing & Chords', alt: 'When sounds play, patterns, chords and arpeggios',
+    help: 'Opens the Timing and Chords screen: timing styles (on the beat, echoes, scale runs and little melodies), tempo, chords built from the scale, and the arpeggiator.' },
   { id: 'panic', group: 'Play screen', title: 'SILENCE', alt: 'Hold to silence everything; slide off to stay silent',
     help: 'Stops every sound and clears waiting notes. While it is held, the trackers and sound are off and even loops stop. To stay silent, slide off the button before letting go: it then says RESUME; tap it to play again. With a MIDI instrument it says CLEAR MIDI and also stops stuck MIDI notes. Escape on the play screen does the same as a tap.', shortcut: 'Escape' },
 
@@ -120,10 +120,19 @@ export const CONTROL_DEFS = [
     help: 'Lower is a closer match. 4 is usually good; uneven lighting may need more.' },
   { id: 'tracker.colorClear', group: 'Camera and Trackers', icon: '🧽', title: 'Forget colors', alt: 'Clear the tracked colors', help: 'Clears the tracked colors. Double-click the video on an object to track its color again.' },
 
-  // ---- Timing
-  { id: 'timing.action', group: 'Timing', title: 'Style', alt: 'Play now or on the beat',
-    help: 'None: play immediately. Last: only the last sound touched in each beat plays, on the beat. AUMI\'s other styles (Dotted, Echo, Up, Mordent, Walk, Bach, Saron) are read from setups and play as Last in this prototype.' },
-  { id: 'timing.bpm', group: 'Timing', title: 'BPM', alt: 'Beats per minute for timed play', help: 'Tempo used by the timing styles.' },
+  // ---- Timing and Chords
+  { id: 'timing.action', group: 'Timing and Chords', title: 'Style', alt: 'Timing style: when, and how many times, a sound plays',
+    help: 'None plays at once. Last plays on the beat (only the last sound box touched in a beat). Dotted is Last in a long-short rhythm. Echo, Up, Mordent, Walk, Bach and Saron play a pattern of Steps from one touch: repeats getting quieter (Echo), up the scale, a mordent, a random walk, the opening of Bach\'s Prelude 1, or a gamelan saron pattern. A new touch replaces what is still waiting.' },
+  { id: 'timing.bpm', group: 'Timing and Chords', title: 'BPM', alt: 'Beats per minute (20–300)', help: 'The pace of the beat. Set it to match other musicians or programs to play roughly in time with them.' },
+  { id: 'timing.spb', group: 'Timing and Chords', title: 'SPB', alt: 'Sounds per beat (1–8)', help: 'Divides each beat; BPM × SPB is the number of sounds per minute.' },
+  { id: 'timing.echos', group: 'Timing and Chords', title: 'Echos', alt: 'How many steps a pattern plays (1–32)', help: 'The number of echoes, or steps of the Up, Mordent, Walk, Bach and Saron patterns.' },
+  { id: 'chord.preset', group: 'Timing and Chords', title: 'Chord', alt: 'Quick choices for the chord toggles',
+    help: 'AUMI\'s chord types: 3rd, 4th, 5th, 8ve (octave), Triad (3rd and 5th) and Tetrad (3rd, 5th and 7th). They set the toggles below.' },
+  { id: 'chord.degrees', group: 'Timing and Chords', title: 'Chord notes', alt: 'Scale notes to add above each note',
+    help: 'Each toggle adds a note that many scale steps above: the 3rd is two scale notes up, the 5th four. They follow the current scale, so in C major a C gives C E G and an A gives A C E; other scales make other chords. Works with every timing style.' },
+  { id: 'arp.on', group: 'Timing and Chords', title: 'Arpeggiate', alt: 'Play the chord notes one after another', help: 'Instead of together, the chord notes play in turn, at a speed tied to the BPM.' },
+  { id: 'arp.division', group: 'Timing and Chords', title: 'Speed', alt: 'Arpeggio speed as a multiple of the BPM', help: '×4 at 120 BPM plays the notes at 480 per minute.' },
+  { id: 'arp.order', group: 'Timing and Chords', title: 'Order', alt: 'Order of the arpeggio notes', help: 'Up, down, up and down, down and up, or a random order each time.' },
 
   // ---- Setup
   { id: 'people.userName', group: 'Setup', title: 'Name', alt: 'Name of the player', help: 'Saved in the setup.' },

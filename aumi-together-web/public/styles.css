@@ -150,3 +150,15 @@ h2 { font-size: .95rem; margin: 8px 0 0; color: var(--muted); }
 #help-body dt code { font-weight: 400; color: var(--muted); font-size: .8em; }
 #help-body dd { margin: 2px 0 0; }
 #help-body .alt { color: var(--muted); font-style: italic; }
+
+/* chord degree toggles 2nd–12th */
+.degrees { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.degrees .ctl { justify-content: center; padding: 4px; min-height: 40px; }
+.seg button:disabled { opacity: .4; cursor: default; }
+
+/* narrow screens: label (and value) above the control */
+@media (max-width: 480px) {
+  .ctl-field { grid-template-columns: 1fr; }
+  .ctl-field.has-out { grid-template-columns: 1fr auto; }
+  .ctl-field.has-out > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+}

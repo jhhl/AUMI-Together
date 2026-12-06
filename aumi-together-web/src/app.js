@@ -22,7 +22,10 @@ import { buildSlots, orderedPool } from './model/soundOrder.js';
 import { buildAreas, hitTest, LAYOUT_MACROS } from './model/layout.js';
 import { midiNoteName, relativeOf, canBeRelative, REL_SUFFIX } from './model/instrument.js';
 import { SampleCache, browserByteLoader, clearDiskCache, srcKey } from './audio/sampleCache.js';
-import { SoundEngine, EventScheduler } from './audio/engine.js';
+import { SoundEngine } from './audio/engine.js';
+import {
+  NoteScheduler, TIMING_STYLES, CHORD_PRESETS, CHORD_DEGREES, ARP_ORDERS, ARP_DIVISIONS, chordFromLegacy, chordToLegacy,
+} from './audio/scheduler.js';
 import { TRACKER_INFO, TRACKER_RANGES, makeTracker } from './trackers/trackers.js';
 import { Camera, RESOLUTIONS } from './camera/camera.js';
 import {
@@ -49,7 +52,19 @@ const cache = new SampleCache({
   decode: (bytes) => audioCtx.decodeAudioData(bytes),
 });
 const engine = new SoundEngine({ ctx: audioCtx, cache });
-const scheduler = new EventScheduler((ev) => engine.enter(ev.slot, ev));
+// Every note goes through the scheduler: timing styles, echoes, patterns and chords can turn one
+// entry into many notes. The note the cursor plays right now (style None, chord root) is released
+// when the cursor leaves its box; scheduled notes are released after their own duration.
+const flashes = new Map(); // sound box index -> time it last played (to light up scheduled notes)
+const scheduler = new NoteScheduler({
+  play: (a) => {
+    const slot = state.slots[a.index];
+    if (!slot) return;
+    const immediate = state.setup.timing.action === 'now' && a.step === 0 && a.chord === 0;
+    engine.enter(slot, { vel: a.vel, duration: immediate ? undefined : a.duration });
+    flashes.set(a.index, performance.now());
+  },
+});
 const camera = new Camera({ video: $('#video') });
 
 const state = {
@@ -153,6 +168,8 @@ function rebuild() {
   state.areas = buildAreas(state.slots, state.setup, state.inst);
   state.activeArea = null;
   engine.setInstrument(state.inst, state.slots);
+  scheduler.clear(); // waiting notes belonged to the old sound boxes
+  scheduler.setEnv({ count: state.slots.length, reverse: state.setup.layout.reverse, polyphony: state.setup.timing.polyphony });
   setTimeout(() => engine.prefetchRest(), 1500);
   status(`${state.inst.metadata.icon} ${localized(state.inst.metadata.uinames)} — ${state.slots.filter((s) => !s.blank).length} sounds`);
   updatePlayButtons();
@@ -170,7 +187,9 @@ function applySetup(input, { warnings = [], label = '' } = {}) {
     volume: s.sound.volume, polyphony: s.timing.polyphony, cutoffTime: s.timing.cutoffTime,
     useVelocity: s.sound.useVelocity, lowVelocity: s.sound.lowVelocity, highVelocity: s.sound.highVelocity,
   });
-  scheduler.setTiming({ action: s.timing.action, bpm: s.timing.bpm, spb: s.timing.spb });
+  // setups from before chord toggles: derive them from AUMI's chord type
+  if (!Array.isArray(input?.timing?.chordNotes)) Object.assign(s.timing, chordFromLegacy(s.timing.chord));
+  scheduler.setTiming(s.timing);
   applyCamera();
   s.tracker.type = { finger: 'pointer' }[s.tracker.type] ?? s.tracker.type;
   setTracker(s.tracker.type, { fromSetup: true });
@@ -356,7 +375,10 @@ function updateHits() {
   if (hit !== state.activeArea) {
     if (state.activeArea) engine.exit(state.activeArea.slot);
     state.activeArea = hit;
-    if (hit) scheduler.submit({ slot: hit.slot, speed: state.lastMove.speed });
+    if (hit) {
+      scheduler.setEnv({ count: state.slots.length, reverse: state.setup.layout.reverse, polyphony: state.setup.timing.polyphony });
+      scheduler.submit({ index: hit.index, vel: engine.velocityFor(state.lastMove.speed) });
+    }
   }
 }
 
@@ -439,7 +461,7 @@ function drawAreas(ctx, W, H, areas, skin, { active = null, showNames = false, l
     ctx.moveTo(q[0] * W, q[1] * H);
     for (let i = 2; i < 8; i += 2) ctx.lineTo(q[i] * W, q[i + 1] * H);
     ctx.closePath();
-    const on = a === active;
+    const on = a === active || (flashes.has(a.index) && performance.now() - flashes.get(a.index) < 140);
     ctx.fillStyle = `rgba(${rgb},${on ? Math.min(1, c.a * 0.75 + 0.15) : c.a * 0.25})`;
     ctx.fill();
     // dashed edge while the sample is not loaded yet: lazy loading made visible
@@ -592,7 +614,7 @@ function buildSilenceButton() {
 function tapSilence() { if (state.silentLocked) setSilent(false); else { setSilent(true); setSilent(false); } }
 function setSilent(on) {
   state.silent = on;
-  if (on) { engine.panic(); scheduler.pending = null; if (state.activeArea) state.activeArea = null; } else { state.silentLocked = false; engine.resumeLoops(); }
+  if (on) { engine.panic(); scheduler.clear(); flashes.clear(); if (state.activeArea) state.activeArea = null; } else { state.silentLocked = false; engine.resumeLoops(); }
   syncSilenceLabel();
 }
 function syncSilenceLabel() {
@@ -612,7 +634,7 @@ const SCREENS = {
   instruments: { title: 'Instruments', build: buildInstruments },
   sounds: { title: 'Sound Order', build: buildSounds },
   camera: { title: 'Video Camera and Trackers', build: buildCamera },
-  timing: { title: 'Timing', build: buildTiming },
+  timing: { title: 'Timing and Chords', build: buildTiming },
 };
 
 function openScreen(id) {
@@ -1002,17 +1024,71 @@ function buildCamera(body) {
   return { cameraChanged };
 }
 
-// ---- Timing (QuantOptions)
+// ---- Timing and Chords (QuantOptionsViewController)
 
-const TIMING_STYLES = [['now', 'None'], ['last', 'Last'], ['dotty', 'Dotted'], ['echo', 'Echo'], ['scaleUp', 'Up'], ['mordent', 'Mordent'], ['walk', 'Walk'], ['bach', 'Bach'], ['saron', 'Saron']];
+const ordinal = (n) => `${n}${n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+
 function buildTiming(body) {
-  const s = state.setup;
-  body.append(cols([
-    segmented(controls, 'timing.action', TIMING_STYLES.map(([value, label]) => ({ value, label })), s.timing.action,
-      (v) => { s.timing.action = v; scheduler.setTiming(s.timing); }, { small: true }),
-    slider(controls, 'timing.bpm', { min: 30, max: 240, step: 1, value: s.timing.bpm, fmt: (v) => `${v}`, onInput: (v) => { s.timing.bpm = v; scheduler.setTiming(s.timing); } }),
-    el('div', { className: 'note', textContent: 'Dotted, Echo, Up, Mordent, Walk, Bach and Saron play like Last in this prototype.' }),
-  ]));
+  const s = state.setup; const t = s.timing;
+  t.arp ??= { on: false, division: 4, order: 'up' };
+  t.chordNotes ??= [];
+  const apply = () => { t.chord = chordToLegacy(t.chordNotes, t.arp); scheduler.setTiming(t); saveLastSetup(); sync(); };
+
+  // ---- timing
+  const styleHelp = el('div', { className: 'note' });
+  const spm = el('div', { className: 'note' });
+  const style = segmented(controls, 'timing.action', TIMING_STYLES.map((x) => ({ value: x.id, label: x.title, alt: x.help })), t.action,
+    (v) => { t.action = v; apply(); }, { small: true });
+  const bpm = slider(controls, 'timing.bpm', { min: 20, max: 300, step: 1, value: t.bpm, fmt: (v) => `${v}`, onInput: (v) => { t.bpm = v; apply(); } });
+  const spb = slider(controls, 'timing.spb', { min: 1, max: 8, step: 1, value: t.spb ?? 1, fmt: (v) => `${v}`, onInput: (v) => { t.spb = v; apply(); } });
+  const echos = slider(controls, 'timing.echos', { min: 1, max: 32, step: 1, value: t.echos ?? 1, fmt: (v) => `${v}`, onInput: (v) => { t.echos = v; apply(); } });
+
+  // ---- chords: presets set the toggles; toggles 2nd–12th are scale degrees above the note
+  const preset = segmented(controls, 'chord.preset', CHORD_PRESETS.map((c) => ({ value: c.id, label: c.title })), '',
+    (v) => { t.chordNotes = [...CHORD_PRESETS.find((c) => c.id === v).notes]; apply(); }, { small: true });
+  const degreeButtons = CHORD_DEGREES.map((n) => {
+    const b = el('button', { type: 'button', className: 'ctl degree', textContent: ordinal(n) });
+    b.setAttribute('aria-label', `${ordinal(n)}: the note ${n - 1} scale step${n > 2 ? 's' : ''} above`);
+    b.addEventListener('click', () => {
+      t.chordNotes = t.chordNotes.includes(n) ? t.chordNotes.filter((x) => x !== n) : [...t.chordNotes, n].sort((x, y) => x - y);
+      apply();
+    });
+    return b;
+  });
+  const degrees = controls.field('chord.degrees', el('div', { className: 'degrees' }, ...degreeButtons));
+  degrees.classList.add('stack');
+
+  // ---- arpeggio
+  const arpOn = toggle(controls, 'arp.on', t.arp.on, (v) => { t.arp.on = v; apply(); });
+  const arpDiv = segmented(controls, 'arp.division', ARP_DIVISIONS.map((d) => ({ value: String(d), label: `×${d}`, alt: `${d} times the BPM` })), String(t.arp.division),
+    (v) => { t.arp.division = Number(v); apply(); }, { small: true });
+  const arpOrder = segmented(controls, 'arp.order', ARP_ORDERS.map((o) => ({ value: o.id, label: o.title })), t.arp.order,
+    (v) => { t.arp.order = v; apply(); }, { small: true });
+  const chordInfo = el('div', { className: 'note' });
+
+  function sync() {
+    const st = TIMING_STYLES.find((x) => x.id === t.action) ?? TIMING_STYLES[0];
+    styleHelp.textContent = st.help;
+    echos.input.disabled = !st.steps;
+    echos.querySelector('.ctl-field-label').textContent = st.fade ? 'Echos' : 'Steps';
+    bpm.input.disabled = st.id === 'now' && !t.arp.on; spb.input.disabled = st.id === 'now';
+    spm.textContent = st.id === 'now' ? '' : `${Math.round(t.bpm * (t.spb ?? 1))} sounds per minute`;
+    for (const b of degreeButtons) b.setAttribute('aria-pressed', String(t.chordNotes.includes(CHORD_DEGREES[degreeButtons.indexOf(b)])));
+    const match = CHORD_PRESETS.find((c) => c.notes.join() === [...t.chordNotes].sort((x, y) => x - y).join());
+    preset.set(match?.id ?? '');
+    arpDiv.input.querySelectorAll('button').forEach((b) => { b.disabled = !t.arp.on; });
+    arpOrder.input.querySelectorAll('button').forEach((b) => { b.disabled = !t.arp.on; });
+    const notes = [1, ...t.chordNotes];
+    chordInfo.textContent = t.chordNotes.length
+      ? `Each note plays with the ${notes.slice(1).map(ordinal).join(', ')} above it in the scale${t.arp.on ? `, arpeggiated at ${t.bpm * t.arp.division} BPM` : ''}. A chord only plays if all its notes fit, so it stops at the top of the scale. Mono polyphony plays only the last note.`
+      : 'No chord: single notes.';
+  }
+
+  body.append(cols(
+    [el('h2', { textContent: 'Timing' }), style, styleHelp, bpm, spb, spm, echos],
+    [el('h2', { textContent: 'Chords' }), preset, degrees, chordInfo, el('h2', { textContent: 'Arpeggio' }), arpOn, arpDiv, arpOrder],
+  ));
+  sync();
 }
 
 // ---------------------------------------------------------------- Setup tab
@@ -1129,5 +1205,5 @@ async function main() {
 }
 
 // exposed for debugging in the console
-window.aumi = { state, cache, engine, camera, controls, srcKey, openScreen, selectView };
+window.aumi = { state, cache, engine, scheduler, camera, controls, srcKey, openScreen, selectView };
 main();

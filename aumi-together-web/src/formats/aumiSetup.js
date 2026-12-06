@@ -7,6 +7,7 @@
 // AUMI Together setups are JSON (wiki: "Setup object"). Both are normalized to the
 // same Setup structure by parseSetup().
 
+import { chordFromLegacy, chordToLegacy } from '../audio/scheduler.js';
 import { parsePlist, plistKind, writeXmlPlist } from './plist.js';
 import { toText } from './bytes.js';
 import { makeMetadata } from '../model/metadata.js';
@@ -198,6 +199,8 @@ export function legacyToSetup(dict, fileName = '') {
       spb: num(E.quantSPB, 1),
       echos: Math.max(1, num(E.echos, 1)),
       chord: enumValue(CHORDS, Math.max(0, num(E.cNotes, 0)), 'none'),
+      // new: chord as toggles of scale degrees 2–12 (relative to the scale), and an arpeggiator
+      ...chordFromLegacy(enumValue(CHORDS, Math.max(0, num(E.cNotes, 0)), 'none')),
       cutoffTime: num(E.cutoffTime, 0),
       dwell: num(E.dwell, 0),
       polyphony: enumValue(POLYPHONY, num(E.monophonic, 0), 'poly'),
@@ -299,7 +302,7 @@ export function setupToLegacyDict(setup) {
     quantBPM: s.timing.bpm,
     quantSPB: s.timing.spb,
     echos: s.timing.echos,
-    cNotes: Math.max(0, CHORDS.indexOf(s.timing.chord)),
+    cNotes: Math.max(0, CHORDS.indexOf(chordToLegacy(s.timing.chordNotes, s.timing.arp))),
   };
   // plist <true/> for booleans, as NSNumber bools come back from AUMI
   return {

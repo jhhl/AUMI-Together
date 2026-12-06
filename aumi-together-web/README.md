@@ -10,7 +10,7 @@ except audio/camera/DOM, in Node (which is how they are tested).
 
 ```bash
 npm run serve        # then open http://localhost:8765/public/index.html
-npm test             # 35 tests, Node 18+
+npm test             # 42 tests, Node 18+
 ```
 
 On your own server, serve the whole `aumi-together-web/` folder (the page loads `../src/`),
@@ -24,7 +24,7 @@ The interface is screen based, not menu based, following the iOS app:
   (the help page, generated from the control registry). The tab images are AUMI's own.
 - **Play AUMI:** the sound areas over the camera image, with AUMI's button column on the left:
   *Looks*, *Instruments*, *Sound Order* (only for instruments whose sounds can be reordered),
-  *Camera & Trackers*, *Timing* open full screens (each with **Done**; Escape also closes them).
+  *Camera & Trackers*, *Timing & Chords* open full screens (each with **Done**; Escape also closes them).
   The red **SILENCE** button silences everything while held (trackers and loops too); slide off
   it to lock the silence (**RESUME** plays again); with a MIDI instrument it reads **CLEAR MIDI**.
   A single touch puts the cursor anywhere, whatever the tracker.
@@ -48,7 +48,20 @@ The interface is screen based, not menu based, following the iOS app:
     the settings that tracker has. Motion: Multiply Motion (1–4×), Smoothing (new), Track Spots
     (32–400), Closeness (1–8 px), Sensitivity (0–3 px). Color and Distance: Color Range (1–8),
     Forget colors. Face and Touch: none.
-- **Timing** (QuantOptions).
+- **Timing and Chords** (QuantOptions). Every note goes through a scheduler (a port of AUMI's
+  EventQueue), so one sound box entered can play many notes:
+  - *Timing:* None (play now), Last (on the beat; the last box passed in a beat wins), Dotted,
+    Echo (repeats on the following beats, each quieter), and AUMI's hard-coded micro-melodies
+    Up, Mordent, Walk (random), Bach (BWV 846's first 8 notes) and Saron (a 16-step gamelan
+    pattern). BPM 20–300, sounds per beat 1–8, Echos/Steps 1–32. Notes past the end of the
+    scale are skipped and the pattern goes on.
+  - *Chords:* toggles for the 2nd to the 12th, counted in steps **of the current scale** above
+    the note (a 4th is 3 scale steps up), with AUMI's chord types as presets (3rd, 4th, 5th, 8ve,
+    Triad, Tetrad). A chord plays only if all its notes fit. Chords also work with None timing
+    (new; iOS played them only with a timing style).
+  - *Arpeggio* (new): plays the chord notes one after another at ×2, ×4, ×8 or ×16 the BPM
+    (at 120 BPM, ×4 is 480 notes a minute), Up, Down, Up & Down, Down & Up or Random.
+    AUMI's "arpeggio 1-3-5" chord type opens as Triad + arpeggio ×4 Up.
 
 The cursor is AUMI's: a colored dot with a black edge, and `radio-t.png` in the middle (DotView).
 Light and dark mode use the iOS app's color sets. AUMI's images are in `public/img/`.
@@ -92,7 +105,8 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 | | `src/model/layout.js` | Layout macros that output quads: vertical, horizontal, grid (AUMI center-out order), circle, ring segments, semicircle, spiral; span fitting; hit-testing |
 | | `src/model/scales.js`, `metadata.js`, `legacyEnums.js` | AUMI scales, the Metadata object (i18n), legacy enum ↔ string ids |
 | Audio | `src/audio/sampleCache.js` | Lazy loading: on-screen sounds first, the rest in the background; duplicate requests share one load; LRU memory budget; on-screen sounds kept loaded; Cache Storage on disk |
-| | `src/audio/engine.js` | Web Audio: velocity layers, round robin, pitch from root note, poly/mono/splice, cutoff, envelopes, loops whose volume follows distance, Web MIDI out, "on the beat" timing |
+| | `src/audio/engine.js` | Web Audio: velocity layers, round robin, pitch from root note, poly/mono/splice, cutoff, envelopes, loops whose volume follows distance, Web MIDI out; scheduled notes carry their own velocity and length |
+| | `src/audio/scheduler.js` | Note scheduler (AUMI EventQueue port): timing styles, patterns, echo fades, chords in scale steps, arpeggiator, the queue ("last" replaces, mono clears waiting notes). Pure, tested without audio |
 | Tracking | `src/trackers/trackers.js` | Tracker interface; each tracker lists its settings. Motion: AUMI-style spot tracker (Shi–Tomasi corners at least *closeness* apart, block-matched frame to frame; spots moving more than *sensitivity* move the cursor by their average × *multiply*, smoothed; 2 s at an edge recenters; still spots are recycled). Color/Distance (AUMI rgb4 codes, so old `colorMap` strings still work, plus a color range). Face (Shape Detection API, cursor on the nose) |
 | | `src/camera/camera.js` | Camera sources, resolution presets, rotate → zoom → fit → mirror → brightness/contrast, shared by the display and the tracker frames |
 | UI | `src/ui/controls.js`, `controlDefs.js` | Every control has `id`, `title`, `icon` (emoji or one of AUMI's images), `alt` (aria/tooltip), `help` (help page), `group` (the screen it is on), `tags` |
@@ -103,7 +117,6 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 
 ## Known gaps
 
-- Timing styles other than None and Last (Dotted, Echo, Up, Mordent, Walk, Bach, Saron) and chords are read from setups and shown on the Timing screen, but play like Last.
 - The Setup tab's Reports, Listen for Setups and Send Setup (networking) are not there yet.
 - Setups find instruments by name; AUMI 1.0/1.1 setups that use a numeric index map to this list's order, which may differ.
 - `Solfeggio/` was in AUMI's `Sounds/` but not in `instrumentslist.plist`; the index tool generated a melodic instrument file for it.

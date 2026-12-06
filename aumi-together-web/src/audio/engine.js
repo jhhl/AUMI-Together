@@ -55,13 +55,21 @@ export class SoundEngine {
   /**
    * A cursor entered a slot.
    * @param {object} slot
-   * @param {{speed?:number}} [info] speed in screen-units/sec, used for velocity
+   * @param {{speed?:number, vel?:number, duration?:number}} [info]
+   *   speed in screen-units/sec gives the velocity, unless vel (0..1) is given (scheduled notes).
+   *   duration (s): release sustaining sounds and MIDI notes after this long; without it they
+   *   are released by exit().
    */
   async enter(slot, info = {}) {
     if (!slot || slot.blank) return;
     if (this.ctx.state === 'suspended') await this.ctx.resume();
-    const vel = this.#velocity(info.speed ?? 0);
-    if (this.inst?.kind === 'midi') { this.#midiNote(slot.midi_note, vel); return; }
+    const vel = info.vel ?? this.#velocity(info.speed ?? 0);
+    if (vel <= 0) return;
+    if (this.inst?.kind === 'midi') {
+      this.#midiNote(slot.midi_note, vel);
+      if (info.duration) setTimeout(() => this.#midiOff(slot.midi_note), info.duration * 1000);
+      return;
+    }
     if (this.inst?.kind === 'loop') return; // loops respond to proximity, not entry
     const entry = this.#pick(slot, vel);
     if (!entry) return;
@@ -73,8 +81,12 @@ export class SoundEngine {
     }
     if (buffer === SILENCE) return;
     if (this.opts.polyphony !== 'poly') this.#stopAll(this.opts.polyphony === 'splice' ? 0.12 : 0.03);
-    this.#voice(slot, entry, buffer, vel);
+    const v = this.#voice(slot, entry, buffer, vel);
+    if (info.duration && v?.sustain) setTimeout(() => this.#release(v), info.duration * 1000);
   }
+
+  /** Velocity (0..1) for a cursor speed, from the velocity settings. */
+  velocityFor(speed) { return this.#velocity(speed); }
 
   /** The cursor left a slot: release sustaining voices of that slot. */
   exit(slot) {
@@ -174,6 +186,7 @@ export class SoundEngine {
     this.voices.add(v);
     src.onended = () => { this.voices.delete(v); node.disconnect(); };
     if (this.opts.cutoffTime > 0) setTimeout(() => this.#release(v), this.opts.cutoffTime * 1000);
+    return v;
   }
 
   #release(v, time) {
@@ -236,20 +249,4 @@ export class SoundEngine {
   #midiOff(note) {
     if (this.midiOut && note !== null) this.midiOut.send([0x80 | this.midiChannel, note, 0], performance.now() + 200);
   }
-}
-
-/** Quantizing scheduler (AUMI EventQueue: "now" and "last in quantum"). */
-export class EventScheduler {
-  constructor(play) { this.play = play; this.pending = null; this.timer = null; this.setTiming({ action: 'now', bpm: 120, spb: 1 }); }
-  setTiming({ action, bpm, spb }) {
-    this.action = action;
-    clearInterval(this.timer); this.timer = null;
-    if (action !== 'now') {
-      const period = 60000 / Math.max(1, bpm) / Math.max(1, spb);
-      this.timer = setInterval(() => { if (this.pending) { const p = this.pending; this.pending = null; this.play(p); } }, period);
-    }
-  }
-  /** action 'now' plays immediately; anything else keeps only the last event per tick. */
-  submit(ev) { if (this.action === 'now') this.play(ev); else this.pending = ev; }
-  dispose() { clearInterval(this.timer); }
 }
