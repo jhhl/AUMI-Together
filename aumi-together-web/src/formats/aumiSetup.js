@@ -1,0 +1,313 @@
+// Reader/writer for AUMI setup files (.aumi).
+//
+// Legacy AUMI iOS (Setup.m, versions 1.0 – 1.5) stores an NSDictionary as a plist:
+//   { version, userName|user_name, institution, program, administrator,
+//     instrumentName | instrument(index), instrumentDIT, originURL, assignment[],
+//     environment: { version:"1.0", ...Environment.m pickleDict } }
+// AUMI Together setups are JSON (wiki: "Setup object"). Both are normalized to the
+// same Setup structure by parseSetup().
+
+import { parsePlist, plistKind, writeXmlPlist } from './plist.js';
+import { toText } from './bytes.js';
+import { makeMetadata } from '../model/metadata.js';
+import {
+  LAYOUTS, POLYPHONY, TRACKERS, ACTIONS, CHORDS, DITS, enumValue, enumIndex,
+} from '../model/legacyEnums.js';
+
+export const SETUP_TYPE = 'aumi.setup';
+export const SETUP_FORMAT_VERSION = 1;
+const LEGACY_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'];
+
+/** Environments.m -defaultEnvironmentsDict, used to fill gaps in old files. */
+export const LEGACY_ENV_DEFAULTS = Object.freeze({
+  version: '1.0', name: 'Piano Env', volume: 1.0,
+  zoom: 1, multiplier: 1, features: 64, minDist: 4.0, sensitivity: 1.5,
+  colorDebug: 0, colorMap: '',
+  baseMIDINote: 60, scaleName: 'Chromatic', maxNumberOfNotes: 5,
+  instrumentLayout: 0, layoutLock: 0, layoutReverse: 0,
+  targetSpanWidth: 0.95, targetSpanHeight: 0.40,
+  targetRectBorderColor: ' 0.7,0.4,0.5,1.0', targetRectBorderWidth: 4.0,
+  guideBorderColor: '0.000,1.000,0.800,0.602', guideBorderWidth: 1,
+  cursorColor: '0.800,1.000,0.000,0.750', cursorSize: 70.0, cursorImageName: '',
+  backgroundColor: '0.800,0.8000,0.000,1.0', backgroundImageName: '', backgroundHiImageName: '',
+  midiChannel: 0, midiProgram: 0, midiOffDelay: 0.2,
+  cutoffTime: 0.0, dwell: 0, monophonic: 0,
+  useVelocity: 0, lowVelocity: 0.15, highVelocity: 1.0,
+  recordMovementLog: 0, recordEventLog: 0,
+  trackerType: 0, hideVideo: 0, cameraFrontBack: 0, cameraPreset: 1,
+  actionType: 0, quantBPM: 120.0, quantSPB: 1, echos: 0, cNotes: 0,
+  showNames: 0, showFeatures: 0,
+});
+
+// ---------------------------------------------------------------- colors
+
+/** "r,g,b,a" floats (AUMI Globals -colorToString:) -> "#rrggbbaa" */
+export function legacyColorToCss(s, fallback = '#000000ff') {
+  if (typeof s !== 'string' || !s.trim()) return fallback;
+  const parts = s.split(',').map((x) => Number.parseFloat(x));
+  if (parts.length < 3 || parts.some((x) => Number.isNaN(x))) return fallback;
+  const [r, g, b, a = 1] = parts;
+  const h = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}${h(a)}`;
+}
+
+/** "#rgb" | "#rrggbb" | "#rrggbbaa" -> "r,g,b,a" with 3 decimals */
+export function cssColorToLegacy(css) {
+  let h = String(css).replace('#', '');
+  if (h.length === 3) h = [...h].map((c) => c + c).join('');
+  if (h.length === 6) h += 'ff';
+  const n = [0, 2, 4, 6].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  return n.map((v) => v.toFixed(3)).join(',');
+}
+
+/** Legacy color-tracker map "0AF0B01C0..." (3 hex digits per rgb4 code) -> sorted list of codes */
+export function parseColorMap(s) {
+  const codes = [];
+  if (typeof s !== 'string') return codes;
+  for (let i = 0; i + 3 <= s.length; i += 3) {
+    const v = parseInt(s.slice(i, i + 3), 16);
+    if (Number.isNaN(v) || v >= 4096) return []; // AUMI gives up on incompatible maps
+    codes.push(v);
+  }
+  return codes;
+}
+export function colorMapToString(codes) {
+  return [...codes].sort((a, b) => a - b).map((c) => c.toString(16).toUpperCase().padStart(3, '0')).join('');
+}
+
+// ---------------------------------------------------------------- defaults
+
+export function defaultSetup() {
+  return legacyToSetup({ version: '1.5', instrumentName: 'Piano', environment: { ...LEGACY_ENV_DEFAULTS } }).setup;
+}
+
+// ---------------------------------------------------------------- reading
+
+/**
+ * Parse any setup file (legacy plist, binary plist, or JSON).
+ * @returns {{ setup: object, format: string, warnings: string[], legacy?: object }}
+ */
+export function parseSetup(input, { fileName = '' } = {}) {
+  const kind = plistKind(input);
+  if (kind === 'json') {
+    const obj = JSON.parse(toText(input));
+    if (obj.type === SETUP_TYPE) return { setup: normalizeSetup(obj), format: 'json', warnings: [] };
+    // a legacy dictionary that someone converted to JSON
+    return { ...legacyToSetup(obj, fileName), format: 'json-legacy' };
+  }
+  if (kind === 'xml-plist' || kind === 'binary-plist') {
+    const dict = parsePlist(input);
+    return { ...legacyToSetup(dict, fileName), format: kind };
+  }
+  throw new Error('Not an AUMI setup file (expected plist or JSON)');
+}
+
+function num(v, d) { const n = typeof v === 'boolean' ? Number(v) : Number(v); return Number.isFinite(n) ? n : d; }
+function bool(v, d = false) { return v === undefined || v === null ? d : Boolean(num(v, 0)); }
+function str(v, d = '') { return typeof v === 'string' ? v : d; }
+
+/** Map a legacy Setup.m dictionary to an AUMI Together Setup object. */
+export function legacyToSetup(dict, fileName = '') {
+  const warnings = [];
+  if (!dict || typeof dict !== 'object') throw new Error('Setup root is not a dictionary');
+  const version = String(dict.version ?? '');
+  if (!LEGACY_VERSIONS.includes(version)) warnings.push(`Unknown legacy setup version "${version}"; reading anyway.`);
+
+  const envIn = dict.environment && typeof dict.environment === 'object' ? dict.environment : {};
+  if (!dict.environment) warnings.push('No environment dictionary; using AUMI defaults.');
+  else if (envIn.version !== undefined && envIn.version !== '1.0') warnings.push(`Unknown environment version "${envIn.version}".`);
+  const E = { ...LEGACY_ENV_DEFAULTS, ...envIn };
+  if (num(E.midiOffDelay, 0) === 0) E.midiOffDelay = 0.2; // Environment.m does this too
+
+  const userName = str(dict.userName, str(dict.user_name));
+  const instrumentName = typeof dict.instrumentName === 'string' ? dict.instrumentName : null;
+  const ditIndex = dict.instrumentDIT !== undefined ? num(dict.instrumentDIT, null) : null;
+  if (!instrumentName && dict.instrument !== undefined) {
+    warnings.push(`Setup refers to instrument by list index (${dict.instrument}); AUMI 1.0–1.1 ordering is assumed.`);
+  }
+  const colorCodes = parseColorMap(E.colorMap);
+  if (E.colorMap && !colorCodes.length) warnings.push('Color tracker map was not readable and was dropped.');
+
+  const cursorSize = Math.max(10, Math.min(300, num(E.cursorSize, 70)));
+  const baseName = fileName.replace(/\.[^.]+$/, '');
+
+  const setup = {
+    type: SETUP_TYPE,
+    formatVersion: SETUP_FORMAT_VERSION,
+    metadata: makeMetadata({
+      name: userName || baseName || str(E.name, 'Setup'),
+      icon: '⚙️',
+      description: '',
+      tags: ['imported', `aumi-ios-${version || 'unknown'}`],
+      comment: `Converted from AUMI iOS setup version ${version}`,
+    }),
+    people: {
+      userName,
+      institution: str(dict.institution),
+      program: str(dict.program),
+      administrator: str(dict.administrator),
+    },
+    instrument: {
+      name: instrumentName,
+      legacyIndex: instrumentName ? null : (dict.instrument !== undefined ? num(dict.instrument, 0) : null),
+      dit: ditIndex !== null ? enumValue(DITS, ditIndex, null) : null,
+      originURL: str(dict.originURL),
+      assignment: Array.isArray(dict.assignment) ? dict.assignment.map(String) : [],
+    },
+    scale: {
+      name: str(E.scaleName, 'Chromatic'),
+      baseNote: num(E.baseMIDINote, 60),
+      maxNotes: num(E.maxNumberOfNotes, 5),
+    },
+    layout: {
+      macro: enumValue(LAYOUTS, num(E.instrumentLayout, 0), 'vertical'),
+      reverse: bool(E.layoutReverse),
+      lock: bool(E.layoutLock),
+      span: { w: num(E.targetSpanWidth, 0.95), h: num(E.targetSpanHeight, 0.4) },
+      showNames: bool(E.showNames),
+    },
+    tracker: {
+      type: enumValue(TRACKERS, num(E.trackerType, 0), 'motion'),
+      params: {
+        features: num(E.features, 64),
+        minDist: num(E.minDist, 4),
+        sensitivity: num(E.sensitivity, 1.5),
+        colorCodes,
+        colorDebug: bool(E.colorDebug),
+        showFeatures: bool(E.showFeatures),
+      },
+    },
+    camera: {
+      facing: num(E.cameraFrontBack, 0) === 0 ? 'user' : 'environment',
+      preset: num(E.cameraPreset, 1),
+      zoom: num(E.zoom, 1),
+      multiplier: num(E.multiplier, 1),
+      hideVideo: bool(E.hideVideo),
+    },
+    timing: {
+      action: enumValue(ACTIONS, num(E.actionType, 0), 'now'),
+      bpm: num(E.quantBPM, 120),
+      spb: num(E.quantSPB, 1),
+      echos: Math.max(1, num(E.echos, 1)),
+      chord: enumValue(CHORDS, Math.max(0, num(E.cNotes, 0)), 'none'),
+      cutoffTime: num(E.cutoffTime, 0),
+      dwell: num(E.dwell, 0),
+      polyphony: enumValue(POLYPHONY, num(E.monophonic, 0), 'poly'),
+    },
+    sound: {
+      volume: num(E.volume, 1),
+      useVelocity: bool(E.useVelocity),
+      lowVelocity: num(E.lowVelocity, 0.15),
+      highVelocity: num(E.highVelocity, 1),
+    },
+    midi: {
+      channel: num(E.midiChannel, 0),
+      program: num(E.midiProgram, 0),
+      offDelay: num(E.midiOffDelay, 0.2),
+    },
+    skin: {
+      soundArea: {
+        edgeColor: legacyColorToCss(E.targetRectBorderColor, '#b36680ff'),
+        edgeWidth: num(E.targetRectBorderWidth, 4),
+      },
+      guide: { color: legacyColorToCss(E.guideBorderColor, '#00ffcc99'), width: num(E.guideBorderWidth, 1) },
+      cursor: { color: legacyColorToCss(E.cursorColor, '#ccff00bf'), size: cursorSize, image: str(E.cursorImageName) },
+      background: { color: legacyColorToCss(E.backgroundColor, '#cccc00ff'), image: str(E.backgroundImageName) },
+    },
+    logging: { movement: false, events: false }, // AUMI never restores recording on load (Setup -adjustSetup)
+  };
+  return { setup, warnings, legacy: dict };
+}
+
+/** Fill in any missing fields of a JSON setup with defaults. */
+export function normalizeSetup(obj) {
+  const d = defaultSetup();
+  const merge = (a, b) => {
+    if (Array.isArray(a) || typeof a !== 'object' || a === null) return b === undefined ? a : b;
+    const out = { ...a };
+    for (const k of Object.keys(b ?? {})) out[k] = merge(a[k], b[k]);
+    return out;
+  };
+  return merge(d, obj);
+}
+
+// ---------------------------------------------------------------- writing
+
+export function writeSetupJSON(setup) {
+  const s = { ...setup, metadata: { ...setup.metadata, modified: new Date().toISOString() } };
+  return JSON.stringify(s, null, 2);
+}
+
+/** Produce a dictionary AUMI iOS 1.5 can read, then serialize as XML plist. */
+export function setupToLegacyDict(setup) {
+  const s = normalizeSetup(setup);
+  const env = {
+    version: '1.0',
+    name: `${s.metadata.name} Env`,
+    volume: s.sound.volume,
+    multiplier: s.camera.multiplier,
+    zoom: s.camera.zoom,
+    features: s.tracker.params.features,
+    minDist: s.tracker.params.minDist,
+    sensitivity: s.tracker.params.sensitivity,
+    colorMap: colorMapToString(s.tracker.params.colorCodes ?? []),
+    colorDebug: s.tracker.params.colorDebug,
+    showNames: s.layout.showNames,
+    showFeatures: s.tracker.params.showFeatures,
+    baseMIDINote: s.scale.baseNote,
+    scaleName: s.scale.name,
+    maxNumberOfNotes: s.scale.maxNotes,
+    instrumentLayout: Math.max(0, LAYOUTS.indexOf(s.layout.macro)),
+    layoutLock: s.layout.lock,
+    layoutReverse: s.layout.reverse,
+    targetSpanWidth: s.layout.span.w,
+    targetSpanHeight: s.layout.span.h,
+    targetRectBorderColor: cssColorToLegacy(s.skin.soundArea.edgeColor),
+    targetRectBorderWidth: s.skin.soundArea.edgeWidth,
+    guideBorderColor: cssColorToLegacy(s.skin.guide.color),
+    guideBorderWidth: s.skin.guide.width,
+    cursorColor: cssColorToLegacy(s.skin.cursor.color),
+    cursorSize: s.skin.cursor.size,
+    cursorImageName: s.skin.cursor.image,
+    backgroundColor: cssColorToLegacy(s.skin.background.color),
+    backgroundImageName: s.skin.background.image,
+    backgroundHiImageName: '',
+    midiChannel: s.midi.channel,
+    midiProgram: s.midi.program,
+    midiOffDelay: s.midi.offDelay,
+    cutoffTime: s.timing.cutoffTime,
+    dwell: s.timing.dwell,
+    monophonic: Math.max(0, POLYPHONY.indexOf(s.timing.polyphony)),
+    useVelocity: s.sound.useVelocity,
+    lowVelocity: s.sound.lowVelocity,
+    highVelocity: s.sound.highVelocity,
+    recordEventLog: false,
+    recordMovementLog: false,
+    trackerType: Math.max(0, TRACKERS.indexOf(s.tracker.type)),
+    hideVideo: s.camera.hideVideo,
+    cameraFrontBack: s.camera.facing === 'user' ? 0 : 1,
+    cameraPreset: s.camera.preset,
+    actionType: enumIndex(ACTIONS, s.timing.action),
+    quantBPM: s.timing.bpm,
+    quantSPB: s.timing.spb,
+    echos: s.timing.echos,
+    cNotes: Math.max(0, CHORDS.indexOf(s.timing.chord)),
+  };
+  // plist <true/> for booleans, as NSNumber bools come back from AUMI
+  return {
+    version: '1.5',
+    userName: s.people.userName,
+    institution: s.people.institution,
+    program: s.people.program,
+    administrator: s.people.administrator,
+    instrumentName: s.instrument.name ?? 'Piano',
+    instrumentDIT: s.instrument.dit ? Math.max(0, DITS.indexOf(s.instrument.dit)) : 0,
+    environment: env,
+    assignment: s.instrument.assignment ?? [],
+    originURL: s.instrument.originURL ?? '',
+  };
+}
+
+export function writeLegacySetup(setup) {
+  return writeXmlPlist(setupToLegacyDict(setup));
+}
