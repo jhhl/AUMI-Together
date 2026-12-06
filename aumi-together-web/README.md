@@ -9,10 +9,15 @@ except audio/camera/DOM, in Node (which is how they are tested).
 ## Run
 
 ```bash
-node tools/build-catalog.mjs /path/to/AUMI/AUMI --copy   # once: catalog + copy Sounds/ (48 MB)
-npm run serve                                            # then open http://localhost:8765/public/index.html
-npm test                                                 # 29 tests, Node 18+
+npm run serve        # then open http://localhost:8765/public/index.html
+npm test             # 29 tests, Node 18+
 ```
+
+The built-in AUMI sounds are included in `public/Sounds/`. To rebuild the catalog from an
+AUMI iOS checkout: `node tools/build-catalog.mjs /path/to/AUMI/AUMI --copy`.
+
+On your own server, serve the whole `aumi-together-web/` folder (the page loads `../src/`),
+from any subdirectory, and use HTTPS so the camera and the on-disk sound cache work.
 
 `?simple=1` hides controls tagged `advanced` (the "customized UI" idea from *User Workflows*).
 
