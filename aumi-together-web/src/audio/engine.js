@@ -2,7 +2,7 @@
 // and plays pool samples through Web Audio. Implements:
 //  - velocity layers + round robin (serial / scramble / random / SFZ seq_position)
 //  - pitch shifting from rootNote (multisample instruments), tune in cents
-//  - poly / mono / splice polyphony, cutoff time, attack/release envelopes (AUMI Sings ASR)
+//  - poly / mono / splice / whole polyphony (whole: the scheduler waits for sounds to end), cutoff time, attack/release envelopes (AUMI Sings ASR)
 //  - loop ("proximity") instruments: all loops run, gain follows distance to the cursor
 //  - MIDI kind: Web MIDI output when available, otherwise a soft sine fallback voice
 
@@ -25,6 +25,7 @@ export class SoundEngine {
     this.opts = { volume: 1, polyphony: 'poly', cutoffTime: 0, useVelocity: false, lowVelocity: 0.15, highVelocity: 1 };
     this.midiOut = null;
     this.midiChannel = 0;
+    this.midiEnds = new Map(); // MIDI note -> onEnd, for notes held until exit
   }
 
   setOptions(o) {
@@ -59,29 +60,33 @@ export class SoundEngine {
    *   speed in screen-units/sec gives the velocity, unless vel (0..1) is given (scheduled notes).
    *   duration (s): release sustaining sounds and MIDI notes after this long; without it they
    *   are released by exit().
+   * onEnd(): called once when the sound has finished (or at once if nothing plays).
    */
   async enter(slot, info = {}) {
-    if (!slot || slot.blank) return;
+    const end = info.onEnd ?? (() => {});
+    if (!slot || slot.blank) return end();
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     const vel = info.vel ?? this.#velocity(info.speed ?? 0);
-    if (vel <= 0) return;
+    if (vel <= 0) return end();
     if (this.inst?.kind === 'midi') {
-      this.#midiNote(slot.midi_note, vel);
+      const ms = this.#midiNote(slot.midi_note, vel);
+      const off = info.duration ?? (ms === undefined ? undefined : ms / 1000);
       if (info.duration) setTimeout(() => this.#midiOff(slot.midi_note), info.duration * 1000);
+      if (off !== undefined) setTimeout(end, off * 1000); else { this.midiEnds.get(slot.midi_note)?.(); this.midiEnds.set(slot.midi_note, end); }
       return;
     }
-    if (this.inst?.kind === 'loop') return; // loops respond to proximity, not entry
+    if (this.inst?.kind === 'loop') return end(); // loops respond to proximity, not entry
     const entry = this.#pick(slot, vel);
-    if (!entry) return;
+    if (!entry) return end();
     const requested = this.ctx.currentTime;
     let buffer = this.cache.peek(entry.src);
     if (!buffer) {
-      try { buffer = await this.cache.get(entry.src); } catch { return; }
-      if (this.ctx.currentTime - requested > 0.35) return; // too late to be musical
+      try { buffer = await this.cache.get(entry.src); } catch { return end(); }
+      if (this.ctx.currentTime - requested > 0.35) return end(); // too late to be musical
     }
-    if (buffer === SILENCE) return;
-    if (this.opts.polyphony !== 'poly') this.#stopAll(this.opts.polyphony === 'splice' ? 0.12 : 0.03);
-    const v = this.#voice(slot, entry, buffer, vel);
+    if (buffer === SILENCE) return end();
+    if (this.opts.polyphony === 'mono' || this.opts.polyphony === 'splice') this.#stopAll(this.opts.polyphony === 'splice' ? 0.12 : 0.03);
+    const v = this.#voice(slot, entry, buffer, vel, end);
     if (info.duration && v?.sustain) setTimeout(() => this.#release(v), info.duration * 1000);
   }
 
@@ -91,7 +96,11 @@ export class SoundEngine {
   /** The cursor left a slot: release sustaining voices of that slot. */
   exit(slot) {
     if (!slot) return;
-    if (this.inst?.kind === 'midi') { this.#midiOff(slot.midi_note); return; }
+    if (this.inst?.kind === 'midi') {
+      this.#midiOff(slot.midi_note);
+      this.midiEnds.get(slot.midi_note)?.(); this.midiEnds.delete(slot.midi_note);
+      return;
+    }
     for (const v of this.voices) if (v.slot === slot && v.sustain) this.#release(v);
   }
 
@@ -106,6 +115,8 @@ export class SoundEngine {
     for (const l of this.loops.values()) { try { l.source?.stop(); } catch { /* not started */ } l.gain.disconnect(); }
     this.loops.clear();
     if (this.midiOut) for (let n = 0; n < 128; n++) this.midiOut.send([0x80 | this.midiChannel, n, 0]);
+    for (const end of this.midiEnds.values()) end();
+    this.midiEnds.clear();
   }
 
   /** After panic (SILENCE → RESUME): loop instruments start playing again. */
@@ -150,7 +161,7 @@ export class SoundEngine {
     }
   }
 
-  #voice(slot, entry, buffer, vel) {
+  #voice(slot, entry, buffer, vel, onEnd) {
     const ctx = this.ctx;
     const t = ctx.currentTime;
     const src = ctx.createBufferSource();
@@ -184,7 +195,7 @@ export class SoundEngine {
 
     const v = { slot, src, gain: g, sustain: Boolean(src.loop || this.inst?.envelope), released: false };
     this.voices.add(v);
-    src.onended = () => { this.voices.delete(v); node.disconnect(); };
+    src.onended = () => { this.voices.delete(v); node.disconnect(); onEnd?.(); };
     if (this.opts.cutoffTime > 0) setTimeout(() => this.#release(v), this.opts.cutoffTime * 1000);
     return v;
   }
@@ -237,13 +248,14 @@ export class SoundEngine {
   }
 
   #midiNote(note, vel) {
-    if (this.midiOut) { this.midiOut.send([0x90 | this.midiChannel, note, Math.max(1, Math.round(vel * 127))]); return; }
+    if (this.midiOut) { this.midiOut.send([0x90 | this.midiChannel, note, Math.max(1, Math.round(vel * 127))]); return undefined; }
     // fallback tone so MIDI instruments are audible without a synth
     const ctx = this.ctx; const t = ctx.currentTime;
     const o = ctx.createOscillator(); const g = ctx.createGain();
     o.frequency.value = 440 * 2 ** ((note - 69) / 12);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25 * vel, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + 1.25);
+    return 1250; // the fallback tone's length (ms)
   }
 
   #midiOff(note) {

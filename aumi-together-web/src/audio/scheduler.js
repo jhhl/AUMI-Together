@@ -146,44 +146,93 @@ export function planEvent(ev, t, env) {
  * The queue. submit() plans an event and places its actions; a timer plays due actions.
  * As in AUMI, an action at exactly the same time as a queued one replaces it ("last" wins),
  * and in mono/splice polyphony a new event clears everything still waiting.
+ *
+ * Holding (new): everything planned from one event — a pattern, its echoes, a chord, an
+ * arpeggio — is one gesture. While the gesture must finish, new events are not planned; the
+ * scheduler keeps only the last one chosen and plays it when the gesture is done.
+ *  - timing.whole ("Finish pattern"): hold until the pattern has played its last step.
+ *  - polyphony 'whole' ("Monophonic whole"): hold until the pattern's sounds have finished
+ *    playing — the play callback gets a done() to call when its sound ends.
  */
 export class NoteScheduler {
-  constructor({ play, now = () => performance.now() / 1000, random = Math.random, interval = 8 }) {
-    Object.assign(this, { play, now, random });
+  constructor({ play, now = () => performance.now() / 1000, random = Math.random, interval = 8, maxSound = 30 }) {
+    Object.assign(this, { play, now, random, maxSound });
     this.queue = [];
-    this.timing = { action: 'now', bpm: 120, spb: 1, echos: 1, chordNotes: [], arp: { on: false, division: 4, order: 'up' } };
+    this.timing = { action: 'now', bpm: 120, spb: 1, echos: 1, chordNotes: [], arp: { on: false, division: 4, order: 'up' }, whole: false };
     this.env = { count: 0, reverse: false, polyphony: 'poly' };
     this.baseTime = now();
+    this.patternEnd = -Infinity; // when the current gesture's last step is over
+    this.sounding = new Map(); // token -> start time, sounds still playing (Monophonic whole)
+    this.held = null; // the last event chosen while holding
     this.timer = interval ? setInterval(() => this.tick(), interval) : null;
   }
 
   setTiming(t) { this.timing = { ...this.timing, ...t, arp: { ...this.timing.arp, ...(t.arp ?? {}) } }; }
-  /** count: number of sound boxes; reverse: layout reversed; polyphony: poly/mono/splice */
+  /** count: number of sound boxes; reverse: layout reversed; polyphony: poly/mono/splice/whole */
   setEnv(e) { Object.assign(this.env, e); }
+
+  /** Is a gesture still playing that new events must wait for? */
+  holding(now = this.now()) {
+    const whole = this.env.polyphony === 'whole';
+    if (!this.timing.whole && !whole) return false;
+    if (this.queue.length) return true; // steps still to play
+    if (this.timing.whole && now < this.patternEnd - 0.005) return true;
+    if (whole) {
+      for (const [tok, t0] of this.sounding) if (now - t0 > this.maxSound) this.sounding.delete(tok); // lost sounds
+      if (this.sounding.size) return true;
+    }
+    return false;
+  }
 
   submit(ev) {
     const now = this.now();
-    if (this.env.polyphony !== 'poly') this.queue = [];
+    if (this.holding(now)) { this.held = ev; return []; }
+    return this.#start(ev, now);
+  }
+
+  #start(ev, now) {
+    this.held = null;
+    if (this.env.polyphony === 'mono' || this.env.polyphony === 'splice') this.queue = [];
     const actions = planEvent(ev, this.timing, { ...this.env, now, baseTime: this.baseTime, random: this.random });
     for (const a of actions) {
       const same = this.queue.findIndex((q) => Math.abs(q.time - a.time) < 1e-6);
       if (same >= 0) this.queue[same] = a; else this.queue.push(a);
     }
+    if (actions.length) {
+      // the pattern lasts until its last step's time is up (a plain "None" note ends at once)
+      const plain = this.timing.action === 'now' && !(this.timing.arp?.on && actions.length > 1);
+      this.patternEnd = Math.max(...actions.map((a) => a.time + (plain ? 0 : a.duration)));
+    }
     this.tick();
     return actions;
   }
 
-  /** Play everything due. */
+  /** Play everything due; start the held event when the gesture is over. */
   tick() {
-    if (!this.queue.length) return;
     const now = this.now();
-    const due = this.queue.filter((a) => a.time <= now + 0.002);
-    if (!due.length) return;
-    this.queue = this.queue.filter((a) => !due.includes(a));
-    for (const a of due.sort((x, y) => x.time - y.time)) this.play(a);
+    if (this.queue.length) {
+      const due = this.queue.filter((a) => a.time <= now + 0.002);
+      if (due.length) {
+        this.queue = this.queue.filter((a) => !due.includes(a));
+        for (const a of due.sort((x, y) => x.time - y.time)) {
+          const tok = {};
+          this.sounding.set(tok, now);
+          let ended = false;
+          this.play(a, () => { if (!ended) { ended = true; this.sounding.delete(tok); } });
+        }
+      }
+    }
+    if (this.held && !this.holding(now)) {
+      // start right where the pattern ended, so it keeps the beat
+      const at = this.timing.whole && now - this.patternEnd < 0.05 ? Math.min(now, this.patternEnd - 1e-4) : now;
+      this.#start(this.held, at);
+    }
   }
 
   /** Forget waiting notes and restart the beat (AUMI clearQueue). */
-  clear() { this.queue = []; this.baseTime = this.now(); }
+  clear() {
+    this.queue = []; this.held = null; this.sounding.clear(); this.patternEnd = -Infinity;
+    this.baseTime = this.now();
+  }
   dispose() { clearInterval(this.timer); }
 }

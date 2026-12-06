@@ -4,7 +4,7 @@
 // Environment.h  InstrumentLayout
 export const LAYOUTS = ['vertical', 'horizontal', 'grid', 'circle'];
 // Environment.h  PolyphonyType
-export const POLYPHONY = ['poly', 'mono', 'splice'];
+export const POLYPHONY = ['poly', 'mono', 'splice', 'whole']; // whole: new (AUMI iOS has the first three)
 // Trackers.h  TrackerType
 export const TRACKERS = ['motion', 'color', 'face', 'finger', 'distance'];
 // legacy KLT_TRACKER is "motion"; finger == pointer/touch.

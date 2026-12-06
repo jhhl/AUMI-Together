@@ -7,7 +7,7 @@
 // AUMI Together setups are JSON (wiki: "Setup object"). Both are normalized to the
 // same Setup structure by parseSetup().
 
-import { chordFromLegacy, chordToLegacy } from '../audio/scheduler.js';
+import { chordFromLegacy, chordToLegacy, ARP_ORDERS, ARP_DIVISIONS, TIMING_STYLES } from '../audio/scheduler.js';
 import { parsePlist, plistKind, writeXmlPlist } from './plist.js';
 import { toText } from './bytes.js';
 import { makeMetadata } from '../model/metadata.js';
@@ -79,7 +79,53 @@ export function colorMapToString(codes) {
 // ---------------------------------------------------------------- defaults
 
 export function defaultSetup() {
-  return legacyToSetup({ version: '1.5', instrumentName: 'Piano', environment: { ...LEGACY_ENV_DEFAULTS } }).setup;
+  return makeSafe(legacyToSetup({ version: '1.5', instrumentName: 'Piano', environment: { ...LEGACY_ENV_DEFAULTS } }).setup);
+}
+
+/**
+ * AUMI's built-in defaults (Environments defaultEnvironmentsDict), extended with safe values for
+ * what AUMI iOS didn't have: a plain camera picture and no arpeggio or held patterns.
+ */
+export const SAFE_DEFAULTS = Object.freeze({
+  camera: { facing: 'user', deviceId: '', preset: 1, zoom: 1, rotate: 0, mirror: true, brightness: 1, contrast: 1, multiplier: 1, hideVideo: false },
+  timing: { chordNotes: [], arp: { on: false, division: 4, order: 'up' }, whole: false },
+});
+
+const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+
+/**
+ * Keep camera, timing and arpeggio settings in their safe ranges (the ranges of the controls),
+ * so a hand-edited or damaged setup can't leave the picture black or the tempo absurd.
+ */
+export function makeSafe(setup) {
+  const c = (setup.camera ??= {}); const d = SAFE_DEFAULTS.camera;
+  c.facing = c.facing === 'environment' ? 'environment' : 'user';
+  c.deviceId = typeof c.deviceId === 'string' ? c.deviceId : '';
+  c.preset = Math.round(clamp(c.preset, 0, 3, d.preset));
+  c.zoom = clamp(c.zoom, 1, 4, d.zoom);
+  c.rotate = [0, 90, 180, 270].includes(Number(c.rotate)) ? Number(c.rotate) : 0;
+  c.mirror = typeof c.mirror === 'boolean' ? c.mirror : c.facing === 'user';
+  c.brightness = clamp(c.brightness, 0.3, 2, d.brightness);
+  c.contrast = clamp(c.contrast, 0.3, 3, d.contrast);
+  c.multiplier = clamp(c.multiplier, 1, 4, d.multiplier);
+  c.hideVideo = Boolean(c.hideVideo);
+
+  const t = (setup.timing ??= {});
+  if (!TIMING_STYLES.some((x) => x.id === t.action)) t.action = 'now';
+  t.bpm = clamp(t.bpm, 20, 300, 120);
+  t.spb = Math.round(clamp(t.spb, 1, 8, 1));
+  t.echos = Math.round(clamp(t.echos, 1, 32, 1));
+  t.chordNotes = Array.isArray(t.chordNotes)
+    ? [...new Set(t.chordNotes.map(Number).filter((n) => Number.isInteger(n) && n >= 2 && n <= 12))].sort((a, b) => a - b)
+    : [];
+  const a = t.arp && typeof t.arp === 'object' ? t.arp : {};
+  t.arp = {
+    on: Boolean(a.on),
+    division: ARP_DIVISIONS.includes(Number(a.division)) ? Number(a.division) : 4,
+    order: ARP_ORDERS.some((o) => o.id === a.order) ? a.order : 'up',
+  };
+  t.whole = Boolean(t.whole);
+  return setup;
 }
 
 // ---------------------------------------------------------------- reading
@@ -204,6 +250,7 @@ export function legacyToSetup(dict, fileName = '') {
       cutoffTime: num(E.cutoffTime, 0),
       dwell: num(E.dwell, 0),
       polyphony: enumValue(POLYPHONY, num(E.monophonic, 0), 'poly'),
+      whole: false, // new: Finish pattern — new notes wait until the pattern is done
     },
     sound: {
       volume: num(E.volume, 1),
@@ -227,7 +274,7 @@ export function legacyToSetup(dict, fileName = '') {
     },
     logging: { movement: false, events: false }, // AUMI never restores recording on load (Setup -adjustSetup)
   };
-  return { setup, warnings, legacy: dict };
+  return { setup: makeSafe(setup), warnings, legacy: dict };
 }
 
 /** Fill in any missing fields of a JSON setup with defaults. */
@@ -239,7 +286,7 @@ export function normalizeSetup(obj) {
     for (const k of Object.keys(b ?? {})) out[k] = merge(a[k], b[k]);
     return out;
   };
-  return merge(d, obj);
+  return makeSafe(merge(d, obj));
 }
 
 // ---------------------------------------------------------------- writing
@@ -288,7 +335,7 @@ export function setupToLegacyDict(setup) {
     midiOffDelay: s.midi.offDelay,
     cutoffTime: s.timing.cutoffTime,
     dwell: s.timing.dwell,
-    monophonic: Math.max(0, POLYPHONY.indexOf(s.timing.polyphony)),
+    monophonic: s.timing.polyphony === 'whole' ? 1 : Math.max(0, POLYPHONY.indexOf(s.timing.polyphony)), // iOS has no 'whole': mono
     useVelocity: s.sound.useVelocity,
     lowVelocity: s.sound.lowVelocity,
     highVelocity: s.sound.highVelocity,

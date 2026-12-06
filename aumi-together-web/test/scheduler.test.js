@@ -77,3 +77,41 @@ test('setups: AUMI chord types become toggles and back', () => {
   assert.equal(setupToLegacyDict(s).environment?.cNotes ?? setupToLegacyDict(s).cNotes ?? JSON.stringify(setupToLegacyDict(s)).match(/"cNotes":(\d+)/)[1] * 1, 8);
   assert.ok(parseSetup);
 });
+
+test('Finish pattern: new events wait; the last one chosen plays when the pattern is done, on the beat', () => {
+  let now = 10.2; const played = [];
+  const q = new NoteScheduler({ play: (a, done) => { played.push([a.index, now]); done(); }, now: () => now, interval: 0 });
+  q.baseTime = 0; q.setEnv({ count: 20 });
+  q.setTiming({ action: 'scaleUp', echos: 3, whole: true });
+  q.submit({ index: 1, vel: 1 }); // plays 1 2 3 at 10.5, 11, 11.5; done at 12
+  now = 10.6; q.tick(); q.submit({ index: 7, vel: 1 });
+  now = 10.7; q.submit({ index: 9, vel: 1 }); // replaces 7
+  for (now = 10.7; now < 14; now += 0.004) q.tick();
+  assert.deepEqual(played.map((p) => p[0]), [1, 2, 3, 9, 10, 11]);
+  assert.ok(Math.abs(played[3][1] - 12) < 0.01, `held note starts at the next beat (${played[3][1]})`);
+});
+
+test('Monophonic whole: new events wait until the sounds have finished', () => {
+  let now = 0; const played = []; const ends = [];
+  const q = new NoteScheduler({ play: (a, done) => { played.push(a.index); ends.push(done); }, now: () => now, interval: 0 });
+  q.setEnv({ count: 20, polyphony: 'whole' });
+  q.setTiming({ action: 'now', chordNotes: [3] });
+  q.submit({ index: 1, vel: 1 }); now = 0.1; q.tick();
+  assert.deepEqual(played, [1, 3], 'a chord is one gesture: both notes sound');
+  q.submit({ index: 5, vel: 1 }); q.submit({ index: 6, vel: 1 });
+  now = 2; q.tick();
+  assert.deepEqual(played, [1, 3], 'still sounding: held');
+  ends[0](); q.tick();
+  assert.deepEqual(played, [1, 3], 'one note still sounding');
+  ends[1](); ends[1](); q.tick(); now = 2.1; q.tick();
+  assert.deepEqual(played, [1, 3, 6, 8], 'the last box chosen plays next');
+  q.clear(); assert.equal(q.holding(), false);
+});
+
+test('without holding, events start at once (poly)', () => {
+  let now = 0; const played = [];
+  const q = new NoteScheduler({ play: (a) => played.push(a.index), now: () => now, interval: 0 });
+  q.setEnv({ count: 20 }); q.setTiming({ action: 'now' });
+  q.submit({ index: 1, vel: 1 }); q.submit({ index: 2, vel: 1 });
+  assert.deepEqual(played, [1, 2]);
+});

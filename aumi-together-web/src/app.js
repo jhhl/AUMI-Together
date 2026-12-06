@@ -57,11 +57,11 @@ const engine = new SoundEngine({ ctx: audioCtx, cache });
 // when the cursor leaves its box; scheduled notes are released after their own duration.
 const flashes = new Map(); // sound box index -> time it last played (to light up scheduled notes)
 const scheduler = new NoteScheduler({
-  play: (a) => {
+  play: (a, done) => {
     const slot = state.slots[a.index];
-    if (!slot) return;
+    if (!slot) { done(); return; }
     const immediate = state.setup.timing.action === 'now' && a.step === 0 && a.chord === 0;
-    engine.enter(slot, { vel: a.vel, duration: immediate ? undefined : a.duration });
+    engine.enter(slot, { vel: a.vel, duration: immediate ? undefined : a.duration, onEnd: done });
     flashes.set(a.index, performance.now());
   },
 });
@@ -578,6 +578,7 @@ function buildPlayButtons() {
   const nav = $('#playbuttons');
   for (const id of PLAY_BUTTONS) nav.append(playButtons[id] = controls.button(`play.${id}`, () => openScreen(id)));
   nav.append(playButtons.silence = buildSilenceButton());
+  nav.append(playButtons.reset = controls.button('reset', () => loadDefaultSetup(), { className: 'danger reset' }));
 }
 
 /** Sound Order is only offered for instruments whose sounds can be reordered (AUMI instructions). */
@@ -587,40 +588,22 @@ function updatePlayButtons() {
   syncSilenceLabel();
 }
 
-// The big red SILENCE button. Holding it silences everything and stops the trackers (even loops
-// stop). Sliding off before letting go locks the silence: it then reads RESUME, and a tap plays
-// again. With a MIDI instrument it reads CLEAR MIDI.
+// The big red SILENCE button is a toggle, as in AUMI iOS: a tap silences everything, clears
+// waiting notes and stops the trackers (even loops stop); it then reads RESUME, and a tap plays
+// again. With a MIDI instrument it reads CLEAR MIDI and also stops stuck MIDI notes.
 function buildSilenceButton() {
-  const b = controls.button('panic', null, { className: 'danger silence' });
-  let down = false;
-  b.addEventListener('pointerdown', (e) => {
-    if (state.silentLocked) return;
-    down = true; try { b.setPointerCapture(e.pointerId); } catch { /* synthetic or lost pointer */ }
-    setSilent(true);
-  });
-  b.addEventListener('pointerup', (e) => {
-    if (state.silentLocked) { setSilent(false); return; }
-    if (!down) return;
-    down = false;
-    const r = b.getBoundingClientRect();
-    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (inside) setSilent(false); else { state.silentLocked = true; syncSilenceLabel(); }
-  });
-  b.addEventListener('pointercancel', () => { down = false; setSilent(false); });
-  // keyboard: Enter/Space taps (silence, then resume), like a quick press
-  b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapSilence(); } });
-  return b;
+  return controls.button('panic', () => toggleSilence(), { className: 'danger silence' });
 }
-function tapSilence() { if (state.silentLocked) setSilent(false); else { setSilent(true); setSilent(false); } }
+function toggleSilence() { setSilent(!state.silent); }
 function setSilent(on) {
   state.silent = on;
-  if (on) { engine.panic(); scheduler.clear(); flashes.clear(); if (state.activeArea) state.activeArea = null; } else { state.silentLocked = false; engine.resumeLoops(); }
+  if (on) { engine.panic(); scheduler.clear(); flashes.clear(); if (state.activeArea) state.activeArea = null; } else engine.resumeLoops();
   syncSilenceLabel();
 }
 function syncSilenceLabel() {
   const b = playButtons.silence;
   if (!b) return;
-  b.querySelector('.ctl-title').textContent = state.silentLocked ? 'RESUME' : state.inst?.kind === 'midi' ? 'CLEAR MIDI' : 'SILENCE';
+  b.querySelector('.ctl-title').textContent = state.silent ? 'RESUME' : state.inst?.kind === 'midi' ? 'CLEAR MIDI' : 'SILENCE';
   b.setAttribute('aria-pressed', String(Boolean(state.silent)));
 }
 
@@ -850,6 +833,7 @@ function buildInstruments(body) {
       segmented(controls, 'timing.polyphony', [
         { value: 'poly', label: '♫♫', alt: 'Poly: sounds overlap' }, { value: 'mono', label: '♪', alt: 'Mono: one sound at a time' },
         { value: 'splice', label: '|♪|', alt: 'Splice: one at a time with a crossfade' },
+        { value: 'whole', label: '♪…', alt: 'Monophonic whole: one at a time, each plays to its end; then the last one chosen' },
       ], s.timing.polyphony, (v) => { s.timing.polyphony = v; opts(); }),
       toggle(controls, 'sound.velocity', s.sound.useVelocity, (v) => { s.sound.useVelocity = v; opts(); }),
       slider(controls, 'sound.lowVelocity', { min: 0, max: 1, step: 0.01, value: s.sound.lowVelocity, fmt: pct, onInput: (v) => { s.sound.lowVelocity = v; opts(); } }),
@@ -1041,6 +1025,7 @@ function buildTiming(body) {
     (v) => { t.action = v; apply(); }, { small: true });
   const bpm = slider(controls, 'timing.bpm', { min: 20, max: 300, step: 1, value: t.bpm, fmt: (v) => `${v}`, onInput: (v) => { t.bpm = v; apply(); } });
   const spb = slider(controls, 'timing.spb', { min: 1, max: 8, step: 1, value: t.spb ?? 1, fmt: (v) => `${v}`, onInput: (v) => { t.spb = v; apply(); } });
+  const whole = toggle(controls, 'timing.whole', Boolean(t.whole), (v) => { t.whole = v; apply(); });
   const echos = slider(controls, 'timing.echos', { min: 1, max: 32, step: 1, value: t.echos ?? 1, fmt: (v) => `${v}`, onInput: (v) => { t.echos = v; apply(); } });
 
   // ---- chords: presets set the toggles; toggles 2nd–12th are scale degrees above the note
@@ -1080,12 +1065,12 @@ function buildTiming(body) {
     arpOrder.input.querySelectorAll('button').forEach((b) => { b.disabled = !t.arp.on; });
     const notes = [1, ...t.chordNotes];
     chordInfo.textContent = t.chordNotes.length
-      ? `Each note plays with the ${notes.slice(1).map(ordinal).join(', ')} above it in the scale${t.arp.on ? `, arpeggiated at ${t.bpm * t.arp.division} BPM` : ''}. A chord only plays if all its notes fit, so it stops at the top of the scale. Mono polyphony plays only the last note.`
+      ? `Each note plays with the ${notes.slice(1).map(ordinal).join(', ')} above it in the scale${t.arp.on ? `, arpeggiated at ${t.bpm * t.arp.division} BPM` : ''}. A chord only plays if all its notes fit, so it stops at the top of the scale. Mono and splice polyphony play only the last note; Monophonic whole plays them all.`
       : 'No chord: single notes.';
   }
 
   body.append(cols(
-    [el('h2', { textContent: 'Timing' }), style, styleHelp, bpm, spb, spm, echos],
+    [el('h2', { textContent: 'Timing' }), style, styleHelp, bpm, spb, spm, echos, whole],
     [el('h2', { textContent: 'Chords' }), preset, degrees, chordInfo, el('h2', { textContent: 'Arpeggio' }), arpOn, arpDiv, arpOrder],
   ));
   sync();
@@ -1139,6 +1124,19 @@ function buildSetupView() {
   refreshSetupList();
 }
 
+/**
+ * AUMI's Default: the setup saved as "Default" if there is one, otherwise the built-in defaults
+ * (AUMI's defaultEnvironmentsDict plus safe camera and arpeggio settings). Who is playing is kept.
+ */
+async function loadDefaultSetup() {
+  let saved = null;
+  try { saved = (await setupsStore.values()).find((x) => x.metadata?.name?.trim().toLowerCase() === 'default'); } catch { /* no IDB */ }
+  const setup = saved ? structuredClone(saved) : defaultSetup();
+  if (!saved) { setup.metadata.name = 'Default'; setup.metadata.uinames = { ...setup.metadata.uinames, default: 'Default' }; }
+  setup.people = { ...setup.people, ...state.setup.people };
+  applySetup(setup, { label: saved ? 'Setup "Default"' : 'Built-in default setup' });
+}
+
 function refreshSetupView() {
   for (const f of peopleFields) f.set(state.setup.people[f.key]);
   if (setupList) setupList.setSelected(state.setup.metadata.name);
@@ -1169,7 +1167,7 @@ $('#help-search').addEventListener('input', (e) => renderHelp(e.target.value));
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (screen) { e.preventDefault(); closeScreen(); } else if (view === 'play') tapSilence();
+    if (screen) { e.preventDefault(); closeScreen(); } else if (view === 'play') toggleSilence();
     return;
   }
   if (e.target.matches('input, select, textarea')) return;
@@ -1205,5 +1203,5 @@ async function main() {
 }
 
 // exposed for debugging in the console
-window.aumi = { state, cache, engine, scheduler, camera, controls, srcKey, openScreen, selectView };
+window.aumi = { state, cache, engine, scheduler, applySetup, camera, controls, srcKey, openScreen, selectView };
 main();

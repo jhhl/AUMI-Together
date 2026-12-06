@@ -10,7 +10,7 @@ except audio/camera/DOM, in Node (which is how they are tested).
 
 ```bash
 npm run serve        # then open http://localhost:8765/public/index.html
-npm test             # 42 tests, Node 18+
+npm test             # 48 tests, Node 18+
 ```
 
 On your own server, serve the whole `aumi-together-web/` folder (the page loads `../src/`),
@@ -25,8 +25,11 @@ The interface is screen based, not menu based, following the iOS app:
 - **Play AUMI:** the sound areas over the camera image, with AUMI's button column on the left:
   *Looks*, *Instruments*, *Sound Order* (only for instruments whose sounds can be reordered),
   *Camera & Trackers*, *Timing & Chords* open full screens (each with **Done**; Escape also closes them).
-  The red **SILENCE** button silences everything while held (trackers and loops too); slide off
-  it to lock the silence (**RESUME** plays again); with a MIDI instrument it reads **CLEAR MIDI**.
+  The red **SILENCE** button is a toggle, as in AUMI iOS: a tap silences everything (trackers and
+  loops too) and it reads **RESUME**; a tap plays again. With a MIDI instrument it reads **CLEAR MIDI**.
+  Under it, the red **Reset** button (AUMI's default button) loads the setup saved as "Default",
+  or else AUMI's built-in defaults (`defaultEnvironmentsDict`) plus safe camera and arpeggio
+  settings; who is playing is kept. Setups are also kept within the controls' safe ranges when loaded.
   A single touch puts the cursor anywhere, whatever the tracker.
 - **Looks** (ColoringViewController): choose *Cursor*, *Boxes* or *Backgr.*, then pick a color with
   AUMI's color picker (a port of PickAFewColorsView: grays, then hue rows at 3 saturations ×
@@ -35,7 +38,9 @@ The interface is screen based, not menu based, following the iOS app:
   semicircle and spiral), *Reverse*, **Spacing** between sound areas (new; iOS was fixed at 5%),
   names, lock, and video on/off. A preview shows all three colors and the cursor.
 - **Instruments** (ConfigViewiPad): the list with each instrument's AUMI icon, number of sounds,
-  scale and base note (melodic instruments), names, volume, cutoff, ♫♫ / ♪ / |♪| polyphony,
+  scale and base note (melodic instruments), names, volume, cutoff, ♫♫ / ♪ / |♪| / ♪… polyphony
+  (♪… *Monophonic whole* is new: a sound is never cut off; new notes wait until it has finished,
+  then the last sound box chosen plays),
   velocity range, MIDI, import and delete.
 - **Sound Order** (SOViewController): number of sounds (< slider >) and the order (Clear,
   Restore, Silence, 🚫, ⬆︎, ⬇︎).
@@ -62,6 +67,10 @@ The interface is screen based, not menu based, following the iOS app:
   - *Arpeggio* (new): plays the chord notes one after another at ×2, ×4, ×8 or ×16 the BPM
     (at 120 BPM, ×4 is 480 notes a minute), Up, Down, Up & Down, Down & Up or Random.
     AUMI's "arpeggio 1-3-5" chord type opens as Triad + arpeggio ×4 Up.
+  - *Finish pattern* (new): everything one sound box sets off (a pattern, its echoes, a chord,
+    an arpeggio) is one gesture. With this on, new boxes don't start another gesture until it
+    is done; the scheduler remembers the last box chosen and plays it then, on the beat.
+    Monophonic whole does the same, waiting for the gesture's sounds to finish playing.
 
 The cursor is AUMI's: a colored dot with a black edge, and `radio-t.png` in the middle (DotView).
 Light and dark mode use the iOS app's color sets. AUMI's images are in `public/img/`.
@@ -106,7 +115,7 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 | | `src/model/scales.js`, `metadata.js`, `legacyEnums.js` | AUMI scales, the Metadata object (i18n), legacy enum ↔ string ids |
 | Audio | `src/audio/sampleCache.js` | Lazy loading: on-screen sounds first, the rest in the background; duplicate requests share one load; LRU memory budget; on-screen sounds kept loaded; Cache Storage on disk |
 | | `src/audio/engine.js` | Web Audio: velocity layers, round robin, pitch from root note, poly/mono/splice, cutoff, envelopes, loops whose volume follows distance, Web MIDI out; scheduled notes carry their own velocity and length |
-| | `src/audio/scheduler.js` | Note scheduler (AUMI EventQueue port): timing styles, patterns, echo fades, chords in scale steps, arpeggiator, the queue ("last" replaces, mono clears waiting notes). Pure, tested without audio |
+| | `src/audio/scheduler.js` | Note scheduler (AUMI EventQueue port): timing styles, patterns, echo fades, chords in scale steps, arpeggiator, the queue ("last" replaces, mono clears waiting notes), holding gestures (Finish pattern, Monophonic whole) and keeping the last box chosen. Pure, tested without audio |
 | Tracking | `src/trackers/trackers.js` | Tracker interface; each tracker lists its settings. Motion: AUMI-style spot tracker (Shi–Tomasi corners at least *closeness* apart, block-matched frame to frame; spots moving more than *sensitivity* move the cursor by their average × *multiply*, smoothed; 2 s at an edge recenters; still spots are recycled). Color/Distance (AUMI rgb4 codes, so old `colorMap` strings still work, plus a color range). Face (Shape Detection API, cursor on the nose) |
 | | `src/camera/camera.js` | Camera sources, resolution presets, rotate → zoom → fit → mirror → brightness/contrast, shared by the display and the tracker frames |
 | UI | `src/ui/controls.js`, `controlDefs.js` | Every control has `id`, `title`, `icon` (emoji or one of AUMI's images), `alt` (aria/tooltip), `help` (help page), `group` (the screen it is on), `tags` |
