@@ -13,7 +13,7 @@
 // AUMI Together's own setups are JSON, { type:"aumi.setup", environmentVersion:"2.0", ... }.
 // Environment 2.0 is also what AUMI Together writes for AUMI iOS (which is moving to 2.0): the
 // Relative tracker is trackerType 6 (it replaces the "<name> REL" relative instruments), and it adds
-// brightness, contrast, relativeReturnTime and relativeStillLimit. The outer setup version stays 1.5 (Setup.m accepts
+// brightness, contrast, relativeReturnTime, relativeStillLimit and facePoint. The outer setup version stays 1.5 (Setup.m accepts
 // only 1.0–1.5). Older setups are migrated to 2.0 on reading (migrateToV2).
 // AUMI Together setups are JSON (wiki: "Setup object"). Both are normalized to the
 // same Setup structure by parseSetup().
@@ -130,6 +130,9 @@ export function makeSafe(setup) {
   c.contrast = clamp(c.contrast, 0.3, 3, d.contrast);
   c.multiplier = clamp(c.multiplier, 1, 4, d.multiplier);
   c.hideVideo = Boolean(c.hideVideo);
+
+  const tp = ((setup.tracker ??= {}).params ??= {});
+  if (!['nose', 'forehead', 'halo'].includes(tp.facePoint)) tp.facePoint = 'nose';
 
   const t = (setup.timing ??= {});
   if (!TIMING_STYLES.some((x) => x.id === t.action)) t.action = 'now';
@@ -303,6 +306,7 @@ export function legacyToSetup(dict, fileName = '') {
         colorRange: 4, // new: how close a color must be to a tracked color (1–8)
         // Relative tracker: seconds to glide back, and how little motion counts as still
         returnTime: env20 ? Math.min(0.2, Math.max(0.1, num(E.relativeReturnTime, RELATIVE_DEFAULTS.returnTime))) : RELATIVE_DEFAULTS.returnTime,
+        facePoint: env20 && ['nose', 'forehead', 'halo'].includes(E.facePoint) ? E.facePoint : 'nose', // Face tracker: where the cursor goes
         stillLimit: env20 ? Math.min(0.05, Math.max(0.001, num(E.relativeStillLimit, RELATIVE_DEFAULTS.stillLimit))) : RELATIVE_DEFAULTS.stillLimit,
         // AUMI iOS pose tracker (environment 1.2); kept for setups, not used here yet. 0 means default.
         pose: {
@@ -438,6 +442,7 @@ export function setupToLegacyDict(setup) {
     trackerType: Math.max(0, TRACKERS.indexOf({ pointer: 'finger' }[s.tracker.type] ?? s.tracker.type)), // relative = 6 (2.0)
     relativeReturnTime: s.tracker.params.returnTime ?? RELATIVE_DEFAULTS.returnTime, // 2.0
     relativeStillLimit: s.tracker.params.stillLimit ?? RELATIVE_DEFAULTS.stillLimit, // 2.0
+    facePoint: s.tracker.params.facePoint ?? 'nose', // 2.0: nose, forehead or halo
     brightness: s.camera.brightness ?? 1, // 2.0
     contrast: s.camera.contrast ?? 1, // 2.0
     hideVideo: s.camera.hideVideo,

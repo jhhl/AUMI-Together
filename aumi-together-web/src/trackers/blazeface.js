@@ -5,7 +5,7 @@
 // found at 90°), and detections down to a low confidence are accepted. When the upright frame has
 // no face, copies rotated by ±TILT degrees are tried too (the one that worked last first).
 // With more than one face, the one nearest the last position is followed (the biggest at first).
-// The loader needs a browser; unrotate() and pickFace() are pure, for tests.
+// The loader needs a browser; unrotate(), pickFace() and facePoint() are pure, for tests.
 
 const BASE = new URL('../../public/vendor/mediapipe/', import.meta.url);
 export const TILT = 35; // degrees
@@ -51,9 +51,10 @@ export function unrotate(x, y, deg, w, h) {
 export const rotate = (x, y, deg, w, h) => unrotate(x, y, -deg, w, h);
 
 /**
- * One face of a MediaPipe result, as normalized {x, y, w, h}: x, y is the nose tip (keypoint 2),
- * or the middle of the box; w, h the box. The face nearest `near` ({x, y}, normalized), or else
- * the biggest (nearest the camera).
+ * One face of a MediaPipe result, as normalized {x, y, w, h, keys}: x, y is the nose tip
+ * (keypoint 2), or the middle of the box; w, h the box; keys the 6 BlazeFace keypoints (right eye,
+ * left eye, nose tip, mouth, right ear, left ear) as {x, y}, if any. The face nearest `near`
+ * ({x, y}, normalized), or else the biggest (nearest the camera).
  */
 export function pickFace(result, W, H, near = null) {
   const faces = (result?.detections ?? []).map((d) => {
@@ -62,6 +63,7 @@ export function pickFace(result, W, H, near = null) {
       x: nose ? nose.x : (b.originX + b.width / 2) / W,
       y: nose ? nose.y : (b.originY + b.height / 2) / H,
       w: b.width / W, h: b.height / H,
+      keys: d.keypoints?.length >= 4 ? d.keypoints.map((k) => ({ x: k.x, y: k.y })) : null,
     };
   });
   if (!faces.length) return null;
@@ -69,6 +71,35 @@ export function pickFace(result, W, H, near = null) {
     ? (a, b) => Math.hypot(b.x - near.x, b.y - near.y) < Math.hypot(a.x - near.x, a.y - near.y)
     : (a, b) => b.w * b.h > a.w * a.h;
   return faces.reduce((a, b) => (better(a, b) ? b : a));
+}
+
+/** Where on the face the cursor goes (Camera and Trackers: Nose, Forehead, Halo). */
+export const FACE_POINTS = ['nose', 'forehead', 'halo'];
+export const HALO_ABOVE = 1.8; // halo: this many eyes-to-mouth distances above the eyes
+
+/**
+ * The cursor's point on a face (normalized). Directions follow the face, so a tilted head
+ * tilts them too; the math is done in pixels (W×H) so the frame's shape doesn't skew it.
+ * - nose: the nose tip
+ * - forehead: above the point between the eyes by half the distance from there down to the nose
+ * - halo: centered above the head (HALO_ABOVE eyes-to-mouth distances above the eyes)
+ * Without keypoints, the box is used instead.
+ */
+export function facePoint(face, point, W, H) {
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  if (point === 'nose' || !FACE_POINTS.includes(point)) return { x: face.x, y: face.y };
+  const k = face.keys;
+  if (!k) { // the box: forehead a quarter of it above its middle, halo above its top
+    const cy = face.y; // the middle of the box when there are no keypoints
+    return point === 'forehead' ? { x: face.x, y: clamp(cy - face.h / 4) } : { x: face.x, y: clamp(cy - face.h * 0.85) };
+  }
+  const P = (q) => ({ x: q.x * W, y: q.y * H });
+  const e0 = P(k[0]); const e1 = P(k[1]); const nose = P(k[2]); const mouth = P(k[3]);
+  const eyes = { x: (e0.x + e1.x) / 2, y: (e0.y + e1.y) / 2 };
+  let to; let dist;
+  if (point === 'forehead') { to = { x: nose.x - eyes.x, y: nose.y - eyes.y }; dist = 0.5; } // half eyes→nose, upward
+  else { to = { x: mouth.x - eyes.x, y: mouth.y - eyes.y }; dist = HALO_ABOVE; } // eyes→mouth lengths, upward
+  return { x: clamp((eyes.x - to.x * dist) / W), y: clamp((eyes.y - to.y * dist) / H) };
 }
 
 /** Finds the face in ImageData frames, trying tilted copies when the upright frame has none. */
@@ -86,8 +117,9 @@ export class FaceFinder {
       if (!face) continue;
       this.lastTilt = tilt;
       const at = unrotate(face.x, face.y, tilt, W, H);
+      const keys = face.keys?.map((k) => unrotate(k.x, k.y, tilt, W, H)) ?? null;
       this.last = at;
-      return { ...face, ...at, tilt };
+      return { ...face, ...at, keys, tilt };
     }
     return null;
   }

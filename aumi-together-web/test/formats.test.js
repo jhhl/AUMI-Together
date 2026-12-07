@@ -328,12 +328,15 @@ test('AUMI iOS 1.x "REL" relative instruments migrate to 2.0: the instrument + t
 test('setups AUMI Together writes for iOS have environment 2.0, with Relative as tracker 6', () => {
   const s = defaultSetup();
   Object.assign(s.instrument, { name: 'Frogs', dit: 'user-percussive' });
-  s.tracker.type = 'relative'; s.tracker.params.returnTime = 0.12; s.tracker.params.stillLimit = 0.02;
+  s.tracker.type = 'relative'; s.tracker.params.returnTime = 0.12; s.tracker.params.stillLimit = 0.02; s.tracker.params.facePoint = 'halo';
   Object.assign(s.camera, { brightness: 1.4, contrast: 0.8 });
   const dict = parsePlist(writeLegacySetup(s));
   assert.equal(dict.version, '1.5', 'the outer Setup.m version AUMI iOS accepts');
   const e = dict.environment;
   assert.equal(e.relativeStillLimit, 0.02);
+  assert.equal(e.facePoint, 'halo');
+  assert.equal(parseSetup(writeLegacySetup(s)).setup.tracker.params.facePoint, 'halo');
+  assert.equal(defaultSetup().tracker.params.facePoint, 'nose');
   assert.deepEqual([e.version, e.trackerType, e.relativeReturnTime, e.brightness, e.contrast], ['2.0', 6, 0.12, 1.4, 0.8]);
   assert.deepEqual([dict.instrumentName, dict.instrumentDIT], ['Frogs', 6], 'no REL instrument');
   const back = parseSetup(writeLegacySetup(s));

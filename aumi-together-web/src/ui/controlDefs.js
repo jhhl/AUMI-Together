@@ -130,6 +130,8 @@ export const CONTROL_DEFS = [
     help: 'Keeping spots apart lets the tracker notice motion all over the image instead of crowding onto one busy, high-contrast area.' },
   { id: 'tracker.sensitivity', group: 'Camera and Trackers', title: 'Sensitivity', alt: 'How far a spot must move to count (0–3 pixels)',
     help: 'A spot must move more than this to be meaningful motion. 0.5 is good; raise it in visually busy places, lower it (even to 0) for more sensitivity.' },
+  { id: 'tracker.facePoint', group: 'Camera and Trackers', title: 'Face Point', alt: 'Where on the face the cursor goes',
+    help: 'Face tracker: Nose puts the cursor on the nose. Forehead puts it above the point between the eyes, by half the distance from there down to the nose. Halo puts it above the middle of the head. They follow the face, so a tilted head tilts them too.' },
   { id: 'tracker.returnTime', group: 'Camera and Trackers', title: 'Return Time', alt: 'How long the cursor takes to glide back to the center (0.1–0.2 second)',
     help: 'Relative tracker: when the motion stops, the cursor glides back to the middle in this time, so you can see it reset before the next move.' },
   { id: 'tracker.stillLimit', group: 'Camera and Trackers', title: 'Still Below', alt: 'How little motion counts as still, so the cursor goes back to the center (0.1–5% of the screen per frame)',

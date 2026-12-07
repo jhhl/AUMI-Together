@@ -340,7 +340,7 @@ test('Number of notes tops out at the instrument\'s own notes (MIDI 61, loops 16
 });
 
 test('Face tracker: BlazeFace face position, tilted copies mapped back, Motion outside a browser', async () => {
-  const { unrotate, pickFace, TILT } = await import('../src/trackers/blazeface.js');
+  const { unrotate, pickFace, facePoint, TILT } = await import('../src/trackers/blazeface.js');
   // a point found in a copy rotated 90° (square frame) is back where it was
   const p = unrotate(0.5, 0.25, 90, 100, 100); // straight up in the rotated copy…
   assert.ok(Math.abs(p.x - 0.25) < 1e-9 && Math.abs(p.y - 0.5) < 1e-9, '…is to the left in the frame');
@@ -350,10 +350,23 @@ test('Face tracker: BlazeFace face position, tilted copies mapped back, Motion o
   // the biggest face wins; its nose tip is the point
   const det = (x, y, w, h, nose) => ({ boundingBox: { originX: x, originY: y, width: w, height: h }, keypoints: nose ? [{}, {}, nose] : undefined });
   const f = pickFace({ detections: [det(0, 0, 20, 20), det(100, 60, 80, 80, { x: 0.43, y: 0.41 })] }, 320, 240);
-  assert.deepEqual(f, { x: 0.43, y: 0.41, w: 0.25, h: 1 / 3 });
-  assert.deepEqual(pickFace({ detections: [det(100, 60, 80, 80)] }, 320, 240), { x: 140 / 320, y: 100 / 240, w: 0.25, h: 1 / 3 });
+  assert.deepEqual(f, { x: 0.43, y: 0.41, w: 0.25, h: 1 / 3, keys: null });
+  assert.deepEqual(pickFace({ detections: [det(100, 60, 80, 80)] }, 320, 240), { x: 140 / 320, y: 100 / 240, w: 0.25, h: 1 / 3, keys: null });
   assert.equal(pickFace({ detections: [] }, 320, 240), null);
-  assert.deepEqual(pickFace({ detections: [det(0, 0, 20, 20), det(100, 60, 80, 80)] }, 320, 240, { x: 0.05, y: 0.05 }), { x: 10 / 320, y: 10 / 240, w: 20 / 320, h: 20 / 240 }, 'the face nearest the last one is followed');
+  assert.deepEqual(pickFace({ detections: [det(0, 0, 20, 20), det(100, 60, 80, 80)] }, 320, 240, { x: 0.05, y: 0.05 }), { x: 10 / 320, y: 10 / 240, w: 20 / 320, h: 20 / 240, keys: null }, 'the face nearest the last one is followed');
   const t = makeTracker('face', {});
   assert.equal(t.failed, true, 'no browser: Motion');
+
+  // where the cursor goes: eyes at y 100, nose 40 px below them, mouth 70 px below (a 400×300 frame)
+  const n = (x, y) => ({ x: x / 400, y: y / 300 });
+  const face = { x: 0.5, y: 140 / 300, w: 0.3, h: 0.5, keys: [n(170, 100), n(230, 100), n(200, 140), n(200, 170), n(130, 120), n(270, 120)] };
+  const px = (p) => [Math.round(p.x * 400), Math.round(p.y * 300)];
+  assert.deepEqual(px(facePoint(face, 'nose', 400, 300)), [200, 140]);
+  assert.deepEqual(px(facePoint(face, 'forehead', 400, 300)), [200, 80], 'half of eyes→nose (40) above the eyes');
+  assert.deepEqual(px(facePoint(face, 'halo', 400, 300)), [200, 100 - Math.round(1.8 * 70)].map((v) => Math.max(0, v)), 'above the head');
+  // a head on its side (eyes one above the other, nose to the left): "up" is to the right
+  const tilted = { ...face, keys: [n(200, 70), n(200, 130), n(160, 100), n(130, 100), n(180, 40), n(180, 160)] };
+  assert.deepEqual(px(facePoint(tilted, 'forehead', 400, 300)), [220, 100]);
+  // without keypoints: the box
+  assert.deepEqual(px(facePoint({ x: 0.5, y: 0.5, w: 0.2, h: 0.4, keys: null }, 'forehead', 400, 300)), [200, 120]);
 });

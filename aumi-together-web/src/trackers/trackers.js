@@ -8,14 +8,15 @@
 // screen shows only those, as AUMI for iOS does.
 
 import { rgbToCode } from './rgb4.js';
+import { loadFaceDetector, FaceFinder, facePoint, detectorReady } from './blazeface.js';
 
 export const TRACKER_INFO = [
   { id: 'motion', title: 'Motion', icon: '🌊', alt: 'Cursor moves with the motion the camera sees', legacy: 'motion',
     options: ['multiplier', 'smoothing', 'features', 'minDist', 'sensitivity', 'showFeatures'],
     help: 'Finds high-contrast spots in the image and follows them from frame to frame. Spots that move more than the sensitivity are "meaningful motion"; their average movement, multiplied, moves the cursor. If the cursor stays at an edge for 2 seconds it goes back to the center. Works best with good light and a plain background.' },
   { id: 'face', title: 'Face', icon: '🙂', alt: 'Cursor follows your face', legacy: 'face',
-    options: ['showFeatures'],
-    help: 'Puts the cursor on the nose of the nearest face it finds (MediaPipe BlazeFace, which comes with AUMI Together, so it works offline). It keeps finding the face when the head is tilted or turned to the side. When it cannot find a face it leaves the cursor where it is. The first time, loading the face detector takes a few seconds.' },
+    options: ['facePoint', 'showFeatures'],
+    help: 'Puts the cursor on the nose, forehead or above the head (halo) of the nearest face it finds (MediaPipe BlazeFace, which comes with AUMI Together, so it works offline). It keeps finding the face when the head is tilted or turned to the side. When it cannot find a face it leaves the cursor where it is. The first time, loading the face detector takes a few seconds.' },
   { id: 'color', title: 'Color', icon: '🎨', alt: 'Cursor follows a chosen color', legacy: 'color',
     options: ['colorRange', 'showFeatures', 'colorClear'],
     help: 'Puts the cursor in the middle of the biggest patch of the tracked color (other patches of it are ignored). Double-click (double-tap) the video on a colored object to add its color; do it again to add more shades. A bright sticker on a glove, hat or stick works well. Colors are stored as in AUMI iOS, so old setups keep their colors.' },
@@ -309,7 +310,8 @@ export function biggestBlob(mask, width, height) {
 // ---------------------------------------------------------------- face
 
 /**
- * Face: MediaPipe BlazeFace (see blazeface.js) puts the cursor on the nose of the nearest face,
+ * Face: MediaPipe BlazeFace (see blazeface.js) puts the cursor on the nearest face (its nose,
+ * forehead or a halo above the head: params.facePoint),
  * also when the head is tilted or turned. While it loads the cursor stays put; when no face is
  * found it stays where it was (as AUMI iOS). If the detector can't be loaded (or outside a
  * browser) the Motion tracker is used, and onStatus says so.
@@ -317,28 +319,27 @@ export function biggestBlob(mask, width, height) {
 export class FaceTracker {
   constructor(params = {}, { onStatus } = {}) {
     this.fallback = new MotionTracker(params);
-    this.finder = null; this.failed = false;
+    this.finder = null; this.failed = false; this.point = params.facePoint ?? 'nose';
     if (typeof document === 'undefined' || typeof OffscreenCanvas === 'undefined') { this.failed = true; return; }
-    import('./blazeface.js').then((m) => {
-      if (!m.detectorReady) onStatus?.('Loading the face detector…', 0);
-      return m.loadFaceDetector().then((d) => {
-        this.finder = new m.FaceFinder(d);
-        onStatus?.('Face detector ready.', 2500);
-      });
+    if (!detectorReady) onStatus?.('Loading the face detector…', 0);
+    loadFaceDetector().then((d) => {
+      this.finder = new FaceFinder(d);
+      onStatus?.('Face detector ready.', 2500);
     }).catch((e) => {
       this.failed = true;
       onStatus?.(`The face detector could not be loaded (${e?.message ?? e}); the Face tracker is using Motion instead.`, 8000);
     });
   }
-  configure(p) { this.fallback.configure(p); }
+  configure(p) { this.fallback.configure(p); this.point = p.facePoint ?? 'nose'; }
   reset() { this.fallback.reset(); }
   process(frame) {
     if (this.finder && frame.image) {
       let face = null;
       try { face = this.finder.find(frame.image); } catch { face = null; }
       if (!face) return { objects: [] };
+      const at = facePoint(face, this.point, frame.width, frame.height);
       return {
-        objects: [{ id: 0, x: face.x, y: face.y, dx: 0, dy: 0, size: face.w * face.h, confidence: 1, time: frame.time }],
+        objects: [{ id: 0, x: at.x, y: at.y, dx: 0, dy: 0, size: face.w * face.h, confidence: 1, time: frame.time }],
         debug: { face: { x: face.x - face.w / 2, y: face.y - face.h / 2, w: face.w, h: face.h } },
       };
     }

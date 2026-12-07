@@ -1140,6 +1140,11 @@ function buildCamera(body) {
     features: () => slider(controls, 'tracker.features', { ...R.features, value: p.features, fmt: (v) => `${v}`, onInput: (v) => { p.features = v; configureTracker(); } }),
     minDist: () => slider(controls, 'tracker.minDist', { ...R.minDist, value: p.minDist, fmt: (v) => `${v}`, onInput: (v) => { p.minDist = v; configureTracker(); } }),
     sensitivity: () => slider(controls, 'tracker.sensitivity', { ...R.sensitivity, value: Math.min(3, p.sensitivity), fmt: (v) => v.toFixed(1), onInput: (v) => { p.sensitivity = v; configureTracker(); } }),
+    facePoint: () => segmented(controls, 'tracker.facePoint', [
+      { value: 'nose', label: 'Nose', alt: 'The cursor is on the nose' },
+      { value: 'forehead', label: 'Forehead', alt: 'The cursor is on the forehead, above the eyes' },
+      { value: 'halo', label: 'Halo', alt: 'The cursor floats above the head' },
+    ], p.facePoint ?? 'nose', (v) => { p.facePoint = v; configureTracker(); }),
     returnTime: () => slider(controls, 'tracker.returnTime', { ...R.returnTime, value: Math.min(0.2, p.returnTime ?? RELATIVE_DEFAULTS.returnTime), fmt: (v) => `${v.toFixed(2)} s`, onInput: (v) => { p.returnTime = v; configureTracker(); } }),
     stillLimit: () => slider(controls, 'tracker.stillLimit', { ...R.stillLimit, value: p.stillLimit ?? RELATIVE_DEFAULTS.stillLimit, fmt: (v) => `${(v * 100).toFixed(1)}%`, onInput: (v) => { p.stillLimit = v; configureTracker(); } }),
     colorRange: () => slider(controls, 'tracker.colorRange', { ...R.colorRange, value: p.colorRange ?? 4, fmt: (v) => `${v}`, onInput: (v) => { p.colorRange = v; configureTracker(); } }),
