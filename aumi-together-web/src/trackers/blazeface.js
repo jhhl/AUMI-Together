@@ -75,13 +75,18 @@ export function pickFace(result, W, H, near = null) {
 
 /** Where on the face the cursor goes (Camera and Trackers: Nose, Forehead, Halo). */
 export const FACE_POINTS = ['nose', 'forehead', 'halo'];
+// BlazeFace has no point for the top of the head; face proportions give it: the eyes are about
+// halfway between the chin and the top of the head, which is about 1.7 eyes-to-mouth distances
+// above the eyes.
+export const HEAD_TOP_ABOVE = 1.7; // top of the head: this many eyes-to-mouth distances above the eyes
 export const HALO_ABOVE = 1.8; // halo: this many eyes-to-mouth distances above the eyes
 
 /**
  * The cursor's point on a face (normalized). Directions follow the face, so a tilted head
  * tilts them too; the math is done in pixels (W×H) so the frame's shape doesn't skew it.
  * - nose: the nose tip
- * - forehead: above the point between the eyes by half the distance from there down to the nose
+ * - forehead: halfway between the eye line and the top of the head (HEAD_TOP_ABOVE / 2
+ *   eyes-to-mouth distances above the point between the eyes)
  * - halo: centered above the head (HALO_ABOVE eyes-to-mouth distances above the eyes)
  * Without keypoints, the box is used instead.
  */
@@ -89,16 +94,15 @@ export function facePoint(face, point, W, H) {
   const clamp = (v) => Math.max(0, Math.min(1, v));
   if (point === 'nose' || !FACE_POINTS.includes(point)) return { x: face.x, y: face.y };
   const k = face.keys;
-  if (!k) { // the box: forehead a quarter of it above its middle, halo above its top
+  if (!k) { // the box (eyebrows to chin): forehead near its top, halo above it
     const cy = face.y; // the middle of the box when there are no keypoints
-    return point === 'forehead' ? { x: face.x, y: clamp(cy - face.h / 4) } : { x: face.x, y: clamp(cy - face.h * 0.85) };
+    return point === 'forehead' ? { x: face.x, y: clamp(cy - face.h * 0.45) } : { x: face.x, y: clamp(cy - face.h * 0.85) };
   }
   const P = (q) => ({ x: q.x * W, y: q.y * H });
-  const e0 = P(k[0]); const e1 = P(k[1]); const nose = P(k[2]); const mouth = P(k[3]);
+  const e0 = P(k[0]); const e1 = P(k[1]); const mouth = P(k[3]);
   const eyes = { x: (e0.x + e1.x) / 2, y: (e0.y + e1.y) / 2 };
-  let to; let dist;
-  if (point === 'forehead') { to = { x: nose.x - eyes.x, y: nose.y - eyes.y }; dist = 0.5; } // half eyes→nose, upward
-  else { to = { x: mouth.x - eyes.x, y: mouth.y - eyes.y }; dist = HALO_ABOVE; } // eyes→mouth lengths, upward
+  const to = { x: mouth.x - eyes.x, y: mouth.y - eyes.y }; // eyes→mouth, measured upward
+  const dist = point === 'forehead' ? HEAD_TOP_ABOVE / 2 : HALO_ABOVE;
   return { x: clamp((eyes.x - to.x * dist) / W), y: clamp((eyes.y - to.y * dist) / H) };
 }
 

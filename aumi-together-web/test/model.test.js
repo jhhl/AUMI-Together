@@ -362,11 +362,14 @@ test('Face tracker: BlazeFace face position, tilted copies mapped back, Motion o
   const face = { x: 0.5, y: 140 / 300, w: 0.3, h: 0.5, keys: [n(170, 100), n(230, 100), n(200, 140), n(200, 170), n(130, 120), n(270, 120)] };
   const px = (p) => [Math.round(p.x * 400), Math.round(p.y * 300)];
   assert.deepEqual(px(facePoint(face, 'nose', 400, 300)), [200, 140]);
-  assert.deepEqual(px(facePoint(face, 'forehead', 400, 300)), [200, 80], 'half of eyes→nose (40) above the eyes');
+  // forehead: halfway between the eye line (100) and the top of the head (1.7 × 70 above the eyes)
+  const fh = facePoint(face, 'forehead', 400, 300);
+  assert.ok(Math.abs(fh.x * 400 - 200) < 1e-9 && Math.abs(fh.y * 300 - (100 - (1.7 * 70) / 2)) < 1e-9, `forehead at ${px(fh)}`);
   assert.deepEqual(px(facePoint(face, 'halo', 400, 300)), [200, 100 - Math.round(1.8 * 70)].map((v) => Math.max(0, v)), 'above the head');
   // a head on its side (eyes one above the other, nose to the left): "up" is to the right
   const tilted = { ...face, keys: [n(200, 70), n(200, 130), n(160, 100), n(130, 100), n(180, 40), n(180, 160)] };
-  assert.deepEqual(px(facePoint(tilted, 'forehead', 400, 300)), [220, 100]);
+  const ft = facePoint(tilted, 'forehead', 400, 300);
+  assert.ok(Math.abs(ft.x * 400 - (200 + (1.7 * 70) / 2)) < 1e-9 && Math.abs(ft.y * 300 - 100) < 1e-9, `tilted forehead at ${px(ft)}`);
   // without keypoints: the box
-  assert.deepEqual(px(facePoint({ x: 0.5, y: 0.5, w: 0.2, h: 0.4, keys: null }, 'forehead', 400, 300)), [200, 120]);
+  assert.deepEqual(px(facePoint({ x: 0.5, y: 0.5, w: 0.2, h: 0.4, keys: null }, 'forehead', 400, 300)), [200, 96]);
 });
