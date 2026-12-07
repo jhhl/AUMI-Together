@@ -8,6 +8,7 @@
 // screen shows only those, as AUMI for iOS does.
 
 import { rgbToCode } from './rgb4.js';
+import { MAX_FRAME_SIDE } from '../camera/camera.js';
 import { loadFaceDetector, FaceFinder, facePoint, detectorReady } from './blazeface.js';
 
 export const TRACKER_INFO = [
@@ -43,10 +44,13 @@ export const TRACKER_RANGES = {
   stillLimit: { min: 0.001, max: 0.05, step: 0.001 }, // screen fraction per frame (Relative tracker)
 };
 
-const toGray = (data, n) => {
-  const g = new Uint8Array(n);
-  for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8;
-  return g;
+// Frames are at most MAX_FRAME_SIDE pixels on a side (camera.js frameSize), so working buffers are made once, this big.
+export { MAX_FRAME_SIDE };
+export const MAX_FRAME_PIXELS = MAX_FRAME_SIDE * MAX_FRAME_SIDE;
+
+const toGray = (data, n, out) => {
+  for (let i = 0, j = 0; i < n; i++, j += 4) out[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8;
+  return out;
 };
 
 // ---------------------------------------------------------------- motion
@@ -114,10 +118,14 @@ export class MotionTracker {
   reset() { this.prev = null; this.spots = []; this.cursor = { x: 0.5, y: 0.5 }; this.vel = { x: 0, y: 0 }; this.edgeSince = null; this.lastSeed = 0; }
 
   process({ data, width, height, time = 0 }) {
-    const gray = toGray(data, width * height);
+    // two gray frames, made once at the largest frame size and swapped (no allocation per frame)
+    if (width * height > MAX_FRAME_PIXELS) throw new RangeError(`frame ${width}×${height} is bigger than ${MAX_FRAME_SIDE}×${MAX_FRAME_SIDE}`);
+    this.grayA ??= new Uint8Array(MAX_FRAME_PIXELS); this.grayB ??= new Uint8Array(MAX_FRAME_PIXELS);
+    const gray = toGray(data, width * height, this.prev === this.grayA ? this.grayB : this.grayA);
     const prev = this.prev;
-    this.prev = gray;
-    if (!prev || prev.length !== gray.length) { this.spots = findSpots(gray, width, height, { count: this.features, minDist: this.minDist }); return { objects: [], debug: { spots: this.spots } }; }
+    const sameSize = this.prevSize === width * 65536 + height;
+    this.prev = gray; this.prevSize = width * 65536 + height;
+    if (!prev || !sameSize) { this.spots = findSpots(gray, width, height, { count: this.features, minDist: this.minDist }); return { objects: [], debug: { spots: this.spots, size: { width, height } } }; }
 
     // follow each spot; meaningful motion = moved more than the sensitivity
     const lim = PATCH + SEARCH + 1;
@@ -159,7 +167,7 @@ export class MotionTracker {
     const atEdge = this.cursor.x < 0.01 || this.cursor.x > 0.99 || this.cursor.y < 0.01 || this.cursor.y > 0.99;
     if (!atEdge) this.edgeSince = null; else if (this.edgeSince === null) this.edgeSince = time; else if (time - this.edgeSince > 2000) { this.cursor = { x: 0.5, y: 0.5 }; this.edgeSince = null; }
     const dx = this.cursor.x - before.x; const dy = this.cursor.y - before.y;
-    const debug = { spots: this.spots };
+    const debug = { spots: this.spots, size: { width, height } };
     if (Math.abs(dx) + Math.abs(dy) < 1e-4) return { objects: [], debug };
     return { objects: [{ id: 0, ...this.cursor, dx, dy, size: moving / Math.max(1, this.spots.length), confidence: Math.min(1, moving / 5), time }], debug };
   }
@@ -244,12 +252,16 @@ export class ColorTracker {
   }
   process({ data, width, height, time }) {
     const n = width * height;
-    const mask = new Uint8Array(n);
-    const hits = [];
+    if (n > MAX_FRAME_PIXELS) throw new RangeError(`frame ${width}×${height} is bigger than ${MAX_FRAME_SIDE}×${MAX_FRAME_SIDE}`);
+    // mask and hit list made once at the largest frame size (no allocation per frame)
+    this.mask ??= new Uint8Array(MAX_FRAME_PIXELS); this.hitList ??= new Int32Array(MAX_FRAME_PIXELS);
+    const mask = this.mask; mask.fill(0, 0, n);
+    let count = 0;
     for (let i = 0, j = 0; i < n; i++, j += 4) {
-      if (this.match[rgbToCode(data[j], data[j + 1], data[j + 2])]) { mask[i] = 1; hits.push(i); }
+      if (this.match[rgbToCode(data[j], data[j + 1], data[j + 2])]) { mask[i] = 1; this.hitList[count++] = i; }
     }
-    if (hits.length < n * this.minFraction) return { objects: [] };
+    const hits = this.hitList.subarray(0, count);
+    if (count < n * this.minFraction) return { objects: [] };
     // AUMI ColorTracker: the cursor goes to the middle of the biggest connected patch of the color
     // (-tagAreas: / -biggestAreaOfThatColor:), not the average of every matching pixel
     const blob = biggestBlob(mask, width, height);
@@ -267,12 +279,15 @@ export class ColorTracker {
   }
 }
 
+let blobStack = null; // reused flood-fill stack
+
 /**
  * The biggest 8-connected patch of a 0/1 mask (AUMI ColorTracker -tagAreas:, which first fills
  * single pixels that are surrounded on all 8 sides). Mutates the mask.
  * @returns {{count:number, minX:number, minY:number, maxX:number, maxY:number}}
  */
 export function biggestBlob(mask, width, height) {
+  const n = width * height; // the mask may be a bigger, reused buffer
   const around = [-width - 1, -width, -width + 1, -1, 1, width - 1, width, width + 1];
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
@@ -281,13 +296,14 @@ export function biggestBlob(mask, width, height) {
     }
   }
   let best = { count: 0, minX: 0, minY: 0, maxX: width - 1, maxY: height - 1 };
-  const stack = [];
-  for (let start = 0; start < mask.length; start++) {
+  if (!blobStack || blobStack.length < n) blobStack = new Int32Array(Math.max(n, MAX_FRAME_PIXELS));
+  const stack = blobStack; let top = 0; // each pixel is pushed at most once
+  for (let start = 0; start < n; start++) {
     if (mask[start] !== 1) continue;
     const b = { count: 0, minX: width, minY: height, maxX: 0, maxY: 0 };
-    mask[start] = 2; stack.push(start);
-    while (stack.length) {
-      const i = stack.pop();
+    mask[start] = 2; stack[top++] = start;
+    while (top) {
+      const i = stack[--top];
       const x = i % width; const y = (i / width) | 0;
       b.count++;
       if (x < b.minX) b.minX = x; if (x > b.maxX) b.maxX = x; if (y < b.minY) b.minY = y; if (y > b.maxY) b.maxY = y;
@@ -298,7 +314,7 @@ export function biggestBlob(mask, width, height) {
           const xx = x + dx;
           if (xx < 0 || xx >= width) continue;
           const k = yy * width + xx;
-          if (mask[k] === 1) { mask[k] = 2; stack.push(k); }
+          if (mask[k] === 1) { mask[k] = 2; stack[top++] = k; }
         }
       }
     }

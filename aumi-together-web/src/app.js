@@ -30,7 +30,8 @@ import {
   NoteScheduler, TIMING_STYLES, CHORD_PRESETS, CHORD_DEGREES, ARP_ORDERS, ARP_DIVISIONS, chordFromLegacy, chordToLegacy, isChromaticScale,
 } from './audio/scheduler.js';
 import { TRACKER_INFO, TRACKER_RANGES, RELATIVE_DEFAULTS, makeTracker } from './trackers/trackers.js';
-import { Camera, RESOLUTIONS } from './camera/camera.js';
+import { Camera, RESOLUTIONS, frameSize } from './camera/camera.js';
+import { TrackerWorker, WORKER_TRACKERS } from './trackers/remote.js';
 import {
   instrumentsStore, blobStore, setupsStore, prefsStore, saveImport, requestPersistence,
 } from './storage/db.js';
@@ -370,10 +371,35 @@ function applyCamera() {
   camera.configure({ rotate: c.rotate, mirror: c.mirror, zoom: c.zoom, brightness: c.brightness, contrast: c.contrast, preset: c.preset });
 }
 
+// The camera trackers run in a Web Worker, on every new camera frame (trackerWorker.js); Face, and
+// all of them if the worker can't run here, run on the page about 30 times a second.
+let trackerWorker = null;
+function startTrackerWorker() {
+  if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'function') return null;
+  return new TrackerWorker({
+    onResult: (r) => {
+      if (state.silent || !usingWorker()) return;
+      state.debug = r.debug ?? null;
+      if (r.objects?.length && !touching()) moveCursor(r.objects[0].x, r.objects[0].y, r.time); // a touch takes priority
+    },
+    onFail: (e) => {
+      console.warn('Tracker worker:', e?.message ?? e);
+      if (usingWorker()) setTracker(state.setup.tracker.type, { fromSetup: true }); // carry on, on the page
+    },
+  });
+}
+const usingWorker = () => Boolean(state.tracker?.remote);
+
 function setTracker(type, { fromSetup = false } = {}) {
   const wasRelative = usesRelative(state.setup, state.inst);
   state.setup.tracker.type = type;
-  state.tracker = makeTracker(type, trackerParams(), { onStatus: status });
+  if (WORKER_TRACKERS.includes(type) && trackerWorker && !trackerWorker.failed) {
+    trackerWorker.set(type, trackerParams());
+    state.tracker = trackerWorker.tracker();
+  } else {
+    trackerWorker?.set(null);
+    state.tracker = makeTracker(type, trackerParams(), { onStatus: status });
+  }
   state.debug = null;
   if (type !== 'pointer' && !camera.running && !fromSetup) startCamera();
   if (type === 'pointer') state.cursor.visible = false;
@@ -521,12 +547,15 @@ surface.addEventListener('pointerup', (e) => {
   if (resizing) { resizing = false; relayout(); return; }
   endTouch(e);
 });
-surface.addEventListener('dblclick', (e) => {
-  if (!['color', 'distance'].includes(state.setup.tracker.type) || !state.lastFrame) return;
+surface.addEventListener('dblclick', async (e) => {
+  if (!['color', 'distance'].includes(state.setup.tracker.type) || !state.tracker?.learnAt || !camera.running) return;
+  if (!usingWorker() && !state.lastFrame) return;
   const [x, y] = norm(e);
-  state.setup.tracker.params.colorCodes = state.tracker.learnAt(state.lastFrame, x, y);
+  const codes = await state.tracker.learnAt(state.lastFrame, x, y); // the worker teaches its own last frame
+  if (!codes) return;
+  state.setup.tracker.params.colorCodes = codes;
   saveLastSetup();
-  status(`Color tracker knows ${state.setup.tracker.params.colorCodes.length} color codes.`);
+  status(`Color tracker knows ${codes.length} color codes.`);
 });
 const norm = (e) => { const r = surface.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
 
@@ -534,9 +563,24 @@ const norm = (e) => { const r = surface.getBoundingClientRect(); return [(e.clie
 
 const g = surface.getContext('2d');
 let lastTrack = 0;
+/** Worker trackers: send each new camera frame (the next once the last is done). */
+function sendFrame(t) {
+  if (!usingWorker() || !camera.running || state.silent) return;
+  const aspect = surface.clientWidth / Math.max(1, surface.clientHeight);
+  const { width, height } = frameSize(camera.opts, aspect);
+  trackerWorker.submit(camera.video, camera.opts, width, height, t, Boolean(state.setup.tracker.params.showFeatures));
+}
+const video = camera.video;
+if (typeof video.requestVideoFrameCallback === 'function') {
+  const onVideoFrame = (t) => { video.requestVideoFrameCallback(onVideoFrame); sendFrame(t); };
+  video.requestVideoFrameCallback(onVideoFrame);
+}
+let lastVideoTime = -1;
 function frame(t) {
   requestAnimationFrame(frame);
-  if (state.tracker && camera.running && !state.silent && t - lastTrack > 33) {
+  // without requestVideoFrameCallback: whenever the video has moved on
+  if (typeof video.requestVideoFrameCallback !== 'function' && video.currentTime !== lastVideoTime) { lastVideoTime = video.currentTime; sendFrame(t); }
+  if (state.tracker && !usingWorker() && camera.running && !state.silent && t - lastTrack > 33) {
     lastTrack = t;
     const f = camera.grab(t, surface.clientWidth / Math.max(1, surface.clientHeight));
     if (f) {
@@ -613,8 +657,9 @@ function drawTrackerDebug(ctx, W, H, d) {
   }
   const box = d.box ?? d.face;
   if (box) { ctx.strokeStyle = 'rgba(30,90,220,.95)'; ctx.lineWidth = 2; ctx.strokeRect(box.x * W, box.y * H, box.w * W, box.h * H); }
-  if (d.spots?.length && state.lastFrame) {
-    const sx = W / state.lastFrame.width; const sy = H / state.lastFrame.height;
+  const size = d.size ?? state.lastFrame;
+  if (d.spots?.length && size) {
+    const sx = W / size.width; const sy = H / size.height;
     ctx.font = '600 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     d.spots.forEach((p, i) => {
       const x = p.x * sx; const y = p.y * sy;
@@ -1474,6 +1519,7 @@ async function main() {
   setup.layout.showNames = true;
   try { const saved = await prefsStore.get('lastSetup'); if (saved) setup = saved; } catch { /* first run */ }
   selectView('play');
+  trackerWorker = startTrackerWorker();
   applySetup(setup);
   requestAnimationFrame(frame);
   status('Touch or click the sound areas to play. The buttons on the left change instruments, sounds and looks.', 8000);
@@ -1490,5 +1536,5 @@ async function main() {
 }
 
 // exposed for debugging in the console
-window.aumi = { state, cache, engine, scheduler, applySetup, camera, controls, srcKey, openScreen, selectView };
+window.aumi = { state, cache, engine, scheduler, applySetup, camera, controls, srcKey, openScreen, selectView, get trackerWorker() { return trackerWorker; } };
 main();

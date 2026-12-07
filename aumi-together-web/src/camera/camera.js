@@ -13,6 +13,42 @@ export const RESOLUTIONS = [
   { id: 3, label: '1280×720', width: 1280, height: 720 },
 ];
 
+/** Tracker frames are at most this many pixels on a side, so trackers can reuse fixed buffers. */
+export const MAX_FRAME_SIDE = 320;
+
+/**
+ * Size of the tracker frame, shaped like the play screen (aspect = width/height). Its width follows
+ * the resolution and zoom like AUMI (zooming in tracks fewer pixels, so it is faster), 96–320
+ * pixels; a tall screen keeps the height to 320 too.
+ */
+export function frameSize(opts, aspect = 4 / 3) {
+  const res = RESOLUTIONS[opts.preset] ?? RESOLUTIONS[1];
+  let w = Math.max(96, Math.min(MAX_FRAME_SIDE, Math.round(res.width / (opts.zoom || 1))));
+  let h = Math.max(8, Math.round(w / aspect));
+  if (h > MAX_FRAME_SIDE) { h = MAX_FRAME_SIDE; w = Math.max(8, Math.round(h * aspect)); }
+  return { width: w, height: h };
+}
+
+/**
+ * Draw a camera image (vw×vh, as it comes from the camera) into a 2D context, filling w×h:
+ * rotate → zoom into the center → crop to w×h's shape → mirror → brightness/contrast.
+ * Used for the play screen and, in the tracker worker, for tracker frames.
+ */
+export function drawTransformed(ctx, source, vw, vh, opts, w, h) {
+  const { rotate = 0, mirror = false, zoom = 1, brightness = 1, contrast = 1 } = opts;
+  const sz = rotate % 180 ? { width: vh, height: vw } : { width: vw, height: vh };
+  let cw = sz.width / zoom; let ch = sz.height / zoom;
+  if (cw / ch > w / h) cw = ch * (w / h); else ch = cw / (w / h);
+  ctx.save();
+  if (brightness !== 1 || contrast !== 1) ctx.filter = `brightness(${brightness}) contrast(${contrast})`;
+  ctx.translate(w / 2, h / 2);
+  ctx.scale(w / cw, h / ch);
+  if (mirror) ctx.scale(-1, 1);
+  ctx.rotate((rotate * Math.PI) / 180);
+  ctx.drawImage(source, -vw / 2, -vh / 2, vw, vh);
+  ctx.restore();
+}
+
 export class Camera {
   constructor({ video }) {
     this.video = video;
@@ -83,34 +119,15 @@ export class Camera {
    */
   render(ctx, w, h) {
     const v = this.video;
-    const sz = this.size;
-    if (!sz || !this.running) return false;
-    const { rotate, mirror, zoom, brightness, contrast } = this.opts;
-    // crop in rotated space: zoom into the center, then match the target's shape
-    let cw = sz.width / zoom; let ch = sz.height / zoom;
-    if (cw / ch > w / h) cw = ch * (w / h); else ch = cw / (w / h);
-    ctx.save();
-    if (brightness !== 1 || contrast !== 1) ctx.filter = `brightness(${brightness}) contrast(${contrast})`;
-    ctx.translate(w / 2, h / 2);
-    ctx.scale(w / cw, h / ch);
-    if (mirror) ctx.scale(-1, 1);
-    ctx.rotate((rotate * Math.PI) / 180);
-    ctx.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2);
-    ctx.restore();
+    if (!this.size || !this.running) return false;
+    drawTransformed(ctx, v, v.videoWidth, v.videoHeight, this.opts, w, h);
     return true;
   }
 
-  /**
-   * Small transformed frame for trackers, shaped like the play screen (aspect = width/height).
-   * Its width follows the resolution and zoom like AUMI (zooming in tracks fewer pixels, so it
-   * is faster), between 96 and 320 pixels.
-   */
+  /** Small transformed frame for trackers (see frameSize), read back on this thread. */
   grab(time = performance.now(), aspect = 4 / 3) {
-    const sz = this.size;
-    if (!sz || !this.running) return null;
-    const res = RESOLUTIONS[this.opts.preset] ?? RESOLUTIONS[1];
-    const w = Math.max(96, Math.min(320, Math.round(res.width / this.opts.zoom)));
-    const h = Math.max(8, Math.round(w / aspect));
+    if (!this.size || !this.running) return null;
+    const { width: w, height: h } = frameSize(this.opts, aspect);
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     const c = this.ctx2d;
     c.clearRect(0, 0, w, h);
