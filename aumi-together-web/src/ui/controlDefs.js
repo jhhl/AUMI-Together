@@ -119,7 +119,7 @@ export const CONTROL_DEFS = [
   { id: 'tracker.type', group: 'Camera and Trackers', title: 'Tracker', alt: 'How movement moves the cursor',
     help: 'Motion, Face, Color, Distance, Relative or Touch. Each shows only the settings it uses. Relative uses motion to pick one of four sounds around the center (the old ⇔ relative instruments). Touch always works too, and wins: while you touch the screen (or hold the mouse button), the cursor follows the touch, not the camera.' },
   { id: 'tracker.showFeatures', group: 'Camera and Trackers', title: 'Show Spots', alt: 'Show what the tracker is following',
-    help: 'Motion: each numbered square is a tracking spot; dark blue ones moved enough to move the cursor, pale ones are ignored until they move more. Face: a box around the face. Color and Distance (Show Areas): the matching areas are shown in a paler color, with a box around them.' },
+    help: 'Motion: each numbered square is a tracking spot; dark blue ones moved enough to move the cursor, pale ones are ignored until they move more. Face: a box around the face. Color and Distance (Show Areas): the matching areas are shown in a paler color, with a box around them. Pose (Show Poses): the little pictures it compares — while training, the live one and the least alike of the recent ones; then No Pose on its own row and the other poses in rows of 8, paler the less they match, with a red bar for how well they match and a green tick at the threshold.' },
   { id: 'tracker.multiplier', group: 'Camera and Trackers', title: 'Multiply Motion', alt: 'Make small movements move the cursor further',
     help: 'Multiplies the meaningful motion up to 4 times, so even a slight movement moves the cursor a long way.' },
   { id: 'tracker.smoothing', group: 'Camera and Trackers', title: 'Smoothing', alt: 'How gently the cursor follows motion',
@@ -138,6 +138,14 @@ export const CONTROL_DEFS = [
     help: 'Relative tracker: when the cursor moves less than this (a share of the screen, each frame), the motion counts as stopped and the cursor glides back to the middle. Raise it if the cursor is slow to come back in a busy or noisy picture; lower it if it comes back while you are still moving.' },
   { id: 'tracker.colorRange', group: 'Camera and Trackers', title: 'Color Range', alt: 'How close a color must be to a tracked color (1–8)',
     help: 'Lower is a closer match. 4 is usually good; uneven lighting may need more.' },
+  { id: 'tracker.poseTrain', group: 'Camera and Trackers', icon: '🎓', title: 'Train Poses', alt: 'Start or stop learning poses (also a double-tap on the play screen)',
+    help: 'Pose tracker: starts training, which forgets the old poses. Hold still in each pose until its number shows on the cursor: first "No Pose" (it plays a chord), then pose 1 for the first sound box, pose 2 for the second, and so on, up to 32. Press again, or double-tap the play screen, to stop training and play. SILENCE also stops training.' },
+  { id: 'tracker.poseLearn', group: 'Camera and Trackers', title: 'Learn', alt: 'How alike the pictures must be while holding a pose for it to be learned (1–200)',
+    help: 'Pose tracker, training: the last 30 pictures must all be at least this alike before the pose is learned. Lower needs you to hold stiller; raise it if poses are never learned. (AUMI iOS "Learn", default 50.)' },
+  { id: 'tracker.poseMatch', group: 'Camera and Trackers', title: 'Match', alt: 'How close the picture must be to a learned pose to play it (1–250)',
+    help: 'Pose tracker, playing: the closest learned pose plays if the picture is within this much of it. Raise it if poses are missed; lower it if the wrong pose plays. While training, a new pose must differ from the learned ones by half of this. (AUMI iOS "Match", default 150.)' },
+  { id: 'tracker.poseEnhance', group: 'Camera and Trackers', title: 'Enhance', alt: 'Stretch the contrast of the pictures before comparing them',
+    help: 'Pose tracker: stretches the contrast of each little picture (the darkest fifth goes black, the brightest sixth white) so differences stand out. Try it in flat or dim light. Changing it after training makes the learned poses compare differently.' },
   { id: 'tracker.colorClear', group: 'Camera and Trackers', icon: '🧽', title: 'Forget colors', alt: 'Clear the tracked colors', help: 'Clears the tracked colors. Double-click the video on an object to track its color again.' },
 
   // ---- Timing and Chords

@@ -33,6 +33,7 @@ import {
 import { TRACKER_INFO, TRACKER_RANGES, RELATIVE_DEFAULTS, makeTracker } from './trackers/trackers.js';
 import { Camera, RESOLUTIONS, frameSize } from './camera/camera.js';
 import { TrackerWorker, WORKER_TRACKERS } from './trackers/remote.js';
+import { THUMB_WIDTH, THUMB_HEIGHT, POSE_RANGES, POSE_DEFAULTS, thumbnailToRGBA } from './trackers/pose.js';
 import {
   instrumentsStore, blobStore, setupsStore, prefsStore, saveImport, requestPersistence,
 } from './storage/db.js';
@@ -380,8 +381,7 @@ function startTrackerWorker() {
   return new TrackerWorker({
     onResult: (r) => {
       if (state.silent || !usingWorker()) return;
-      state.debug = r.debug ?? null;
-      if (r.objects?.length && !touching()) moveCursor(r.objects[0].x, r.objects[0].y, r.time); // a touch takes priority
+      trackerResult(r, r.time);
     },
     onFail: (e) => {
       console.warn('Tracker worker:', e?.message ?? e);
@@ -402,6 +402,7 @@ function setTracker(type, { fromSetup = false } = {}) {
     state.tracker = makeTracker(type, trackerParams(), { onStatus: status });
   }
   state.debug = null;
+  state.pose = { training: false, image: type === 'pose' ? 'YC-EYE' : null, count: 0, thumbs: [] };
   if (type !== 'pointer' && !camera.running && !fromSetup) startCamera();
   if (type === 'pointer') state.cursor.visible = false;
   if (!fromSetup && usesRelative(state.setup, state.inst) !== wasRelative) rebuild(); // 4 areas ↔ the layout
@@ -422,6 +423,82 @@ async function startCamera() {
     status(`Camera unavailable: ${e.message}`, 8000);
   }
   screen?.cameraChanged?.();
+}
+
+/** A tracker's result (from the worker or the page): move the cursor, or handle a pose. */
+function trackerResult(r, t) {
+  state.debug = r.debug ?? null;
+  if (r.debug?.pose?.thumbs) state.pose.thumbs = r.debug.pose.thumbs; // the worker sends them when they change
+  if (r.pose) { poseResult(r.pose, t); return; }
+  if (r.objects?.length && !touching()) moveCursor(r.objects[0].x, r.objects[0].y, t); // a touch takes priority
+}
+
+// ---- Pose tracker (AUMI iOS PoseDetector; VideoViewController). The cursor shows AUMI's pose
+// pictures: a yellow ring when training starts, green numbers as poses are learned; while
+// playing, an eye while looking, yellow numbers for the pose seen, "NO POSE" for the No Pose pose.
+const posePictures = new Map();
+function posePicture(name) {
+  if (!posePictures.has(name)) posePictures.set(name, Object.assign(new Image(), { src: new URL(`img/pose/${name}.png`, document.baseURI).href }));
+  return posePictures.get(name);
+}
+const poseName = (prefix, i) => (i === 0 ? `${prefix}-NO-POSE` : `${prefix}-${String(Math.min(32, i)).padStart(2, '0')}`);
+
+function setPoseTraining(on) {
+  if (state.setup.tracker.type !== 'pose' || state.pose.training === on) return;
+  state.pose.training = on;
+  state.tracker?.setTraining?.(on);
+  state.pose.image = on ? 'YR-00' : 'YC-EYE';
+  if (on) {
+    state.pose.count = 0; state.pose.thumbs = [];
+    status(camera.running
+      ? 'Training poses: hold still in each pose until its number shows. First "No Pose", then one pose for each sound box. Double-tap to stop.'
+      : 'Training poses: start the camera first (Camera & Trackers).', 9000);
+  } else {
+    status(`${state.pose.count ? `${state.pose.count - 1} poses (and No Pose) learned` : 'No poses learned'}. Double-tap to train again.`, 5000);
+  }
+  screen?.cameraChanged?.();
+}
+
+/** The sound area for pose n (n ≥ 1): sound box n, or the last one. */
+function poseArea(n) {
+  const areas = state.areas.filter((a) => !a.slot.blank).sort((a, b) => a.index - b.index);
+  return areas[Math.min(areas.length - 1, n - 1)] ?? null;
+}
+
+function poseResult(p, t) {
+  state.pose.count = p.count;
+  if (p.training) {
+    if (!p.event) return;
+    state.pose.image = poseName('GC', p.index); // while training, the last pose stays shown
+    poseCue(p.index);
+    if (p.event === 'registered') status(p.index === 0 ? 'Learned "No Pose".' : `Learned pose ${p.index}.`, 2500);
+    return;
+  }
+  if (touching()) return; // a touch takes priority
+  if (p.index < 0) { state.pose.image = 'YC-EYE'; return; }
+  state.pose.image = poseName('YC', p.index);
+  if (p.index === 0) { parkCursor(); return; }
+  const a = poseArea(p.index);
+  if (a) moveCursor(a.center.x, a.center.y, t);
+}
+
+/** No Pose: the cursor goes to the top left corner and nothing plays (iOS resetPlayingTarget). */
+function parkCursor() {
+  if (state.activeArea) { engine.exit(state.activeArea.slot); state.activeArea = null; }
+  const r = state.setup.skin.cursor.size / 2;
+  state.cursor = { x: r / Math.max(1, surface.clientWidth), y: r / Math.max(1, surface.clientHeight), visible: true };
+}
+
+/** Training feedback (iOS): No Pose plays a chord on the first sound box; pose n plays sound box n. */
+function poseCue(n) {
+  const play = (i, chord = 0) => {
+    const slot = state.slots[i];
+    if (!slot || state.silent) return;
+    engine.enter(slot, { vel: 0.5, duration: 0.8, chord });
+    const a = state.areas.find((x) => x.index === i); if (a) flashes.set(a.index, performance.now());
+  };
+  if (n === 0) [0, 2, 4].forEach((i, k) => play(i, k)); // root, third and fifth up the scale
+  else { const a = poseArea(n); if (a) play(a.index); }
 }
 
 function moveCursor(x, y, t = performance.now()) {
@@ -543,6 +620,7 @@ surface.addEventListener('pointerdown', (e) => {
     if (fingers.size > 1) { tripleTap.cancel(); return; } // more fingers: nothing more (yet)
   }
   if (e.pointerType === 'mouse' && (e.ctrlKey || e.altKey)) { setGuiHidden(!guiHidden()); return; }
+  if (doubleTap.timer) { clearTimeout(doubleTap.timer); doubleTap.timer = null; doubleTap.held = true; } // a third tap?
   if (!e.shiftKey) tripleTap.down(...norm(e), e.timeStamp);
   if (e.shiftKey && view === 'play') {
     const [x, y] = norm(e);
@@ -598,8 +676,15 @@ surface.addEventListener('pointerup', (e) => {
   cancelLockHold();
   if (resizing) { resizing = false; relayout(); return; }
   endTouch(e);
-  if (tripleTap.up(...norm(e), e.timeStamp)) setGuiHidden(!guiHidden());
+  if (tripleTap.up(...norm(e), e.timeStamp)) { doubleTap.held = false; setGuiHidden(!guiHidden()); return; }
+  // a double tap (Pose tracker: training on or off) waits to see that it isn't a triple tap
+  if (doubleTap.held) { doubleTap.held = false; onDoubleTap(); return; }
+  if (tripleTap.taps === 2) doubleTap.timer = setTimeout(() => { doubleTap.timer = null; onDoubleTap(); }, tripleTap.maxGap);
 });
+const doubleTap = { timer: null, held: false };
+function onDoubleTap() {
+  if (state.setup.tracker.type === 'pose' && view === 'play') setPoseTraining(!state.pose.training);
+}
 // Mac trackpad pinch: Chrome and Firefox send it as a Control-wheel, Safari as gesture events.
 // (On an iPad, Safari's gesture events come from the two fingers above; they only stop page zoom.)
 let pinchSettle = null; let pinchStart = null; let lockNoted = 0;
@@ -665,9 +750,7 @@ function frame(t) {
     const f = camera.grab(t, surface.clientWidth / Math.max(1, surface.clientHeight));
     if (f) {
       state.lastFrame = f;
-      const r = state.tracker.process(f);
-      state.debug = r.debug ?? null;
-      if (r.objects?.length && !touching()) moveCursor(r.objects[0].x, r.objects[0].y, t); // a touch takes priority
+      trackerResult(state.tracker.process(f), t);
     }
   }
   draw();
@@ -684,7 +767,9 @@ function drawCursor(ctx, x, y, color, size) {
   ctx.ellipse(x, y, r, r, 0, 0, Math.PI * 2);
   ctx.fillStyle = color; ctx.fill();
   ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.stroke();
-  if (cursorImg.complete && cursorImg.naturalWidth) ctx.drawImage(cursorImg, x - 32, y - 25.5, 64, 51);
+  const pose = state.setup.tracker.type === 'pose' && state.pose?.image ? posePicture(state.pose.image) : null;
+  if (pose?.complete && pose.naturalWidth) ctx.drawImage(pose, x - 32, y - 32, 64, 64);
+  else if (cursorImg.complete && cursorImg.naturalWidth) ctx.drawImage(cursorImg, x - 32, y - 25.5, 64, 51);
 }
 
 /** Sound areas: border in the box color, filled with the same color at a quarter of its opacity (AUMI Looks). */
@@ -723,7 +808,59 @@ function drawAreas(ctx, W, H, areas, skin, { active = null, showNames = false, l
  * a box around them. Face shows a box around the face.
  */
 const areaCanvas = document.createElement('canvas');
+
+/**
+ * "Show Poses" (iOS drawPosesInVib / drawFingerprint): the little pictures the Pose tracker
+ * compares, at the top right. While training, the live one is first, then the least alike of the recent ones.
+ * "No Pose" is on a row of its own, the other poses in rows of 8. Each fades toward white the
+ * less it matches, with a red bar for how well it matches and a green tick at the threshold.
+ */
+const thumbCanvases = new WeakMap();
+const liveThumbs = [document.createElement('canvas'), document.createElement('canvas')];
+function thumbCanvas(thumb, reuse = null) {
+  let c = reuse ?? thumbCanvases.get(thumb);
+  if (!c || reuse) {
+    c ??= document.createElement('canvas');
+    c.width = THUMB_WIDTH; c.height = THUMB_HEIGHT;
+    c.getContext('2d').putImageData(new ImageData(thumbnailToRGBA(thumb), THUMB_WIDTH, THUMB_HEIGHT), 0, 0);
+    if (!reuse) thumbCanvases.set(thumb, c);
+  }
+  return c;
+}
+function drawPoseDebug(ctx, W, H, d) {
+  const tw = Math.max(32, Math.min(64, W / 12)); const th = tw * (THUMB_HEIGHT / THUMB_WIDTH); const gap = 3;
+  const fourth = (v) => Math.max(0, Math.min(1, v)) ** 4;
+  const x0 = Math.max(0, W - 8 * (tw + gap) - gap); // top right: the play buttons are on the left
+  const tile = (canvas, col, row, ratio, label) => {
+    const x = x0 + gap + col * (tw + gap); const y = gap + row * (th + gap);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(canvas, x, y, tw, th);
+    ctx.imageSmoothingEnabled = true;
+    const fade = Math.max(0.1, fourth(1 - ratio));
+    ctx.fillStyle = `rgba(255,255,255,${1 - fade})`; ctx.fillRect(x, y, tw, th);
+    ctx.fillStyle = 'rgb(255,64,64)'; ctx.fillRect(x, y + th - 3, tw * fourth(1 - ratio), 3);
+    ctx.fillStyle = 'rgb(0,100,0)'; ctx.fillRect(x + tw * fourth(1 - d.threshold) - 1, y + th - 5, 2, 5);
+    if (label) {
+      ctx.font = '600 9px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = '#fff';
+      ctx.strokeText(label, x + 2, y + 2); ctx.fillText(label, x + 2, y + 2);
+    }
+  };
+  let row = 0;
+  if (d.training) {
+    if (d.live) tile(thumbCanvas(d.live, liveThumbs[0]), 0, 0, 0, 'live');
+    if (d.worst) tile(thumbCanvas(d.worst, liveThumbs[1]), 1, 0, d.worstRatio ?? 1);
+    row = 1;
+  }
+  const thumbs = state.pose.thumbs ?? [];
+  thumbs.forEach((t, i) => {
+    const ratio = d.ratios?.[i] ?? 1;
+    if (i === 0) tile(thumbCanvas(t), 0, row, ratio, 'No Pose');
+    else tile(thumbCanvas(t), (i - 1) % 8, row + 1 + Math.floor((i - 1) / 8), ratio, String(i));
+  });
+}
 function drawTrackerDebug(ctx, W, H, d) {
+  if (d.pose) { drawPoseDebug(ctx, W, H, d.pose); return; }
   if (d.area) {
     const { hits, width, height } = d.area;
     if (areaCanvas.width !== width || areaCanvas.height !== height) { areaCanvas.width = width; areaCanvas.height = height; }
@@ -837,6 +974,7 @@ function buildSilenceButton() {
 function toggleSilence() { setSilent(!state.silent); }
 function setSilent(on) {
   state.silent = on;
+  if (state.pose?.training) setPoseTraining(false); // iOS: SILENCE ends training
   if (on) { engine.panic(); scheduler.clear({ memory: true }); flashes.clear(); if (state.activeArea) state.activeArea = null; } else engine.resumeLoops();
   syncSilenceLabel();
 }
@@ -1252,13 +1390,14 @@ function buildCamera(body) {
   const spotsBtn = controls.button('tracker.showFeatures', () => { p.showFeatures = !p.showFeatures; syncSpots(); saveLastSetup(); });
   const syncSpots = () => {
     const area = ['color', 'distance'].includes(s.tracker.type);
-    spotsBtn.querySelector('.ctl-title').textContent = `${p.showFeatures ? 'Hide' : 'Show'} ${area ? 'Areas' : 'Spots'}`;
+    spotsBtn.querySelector('.ctl-title').textContent = `${p.showFeatures ? 'Hide' : 'Show'} ${area ? 'Areas' : s.tracker.type === 'pose' ? 'Poses' : 'Spots'}`;
     spotsBtn.setAttribute('aria-pressed', String(Boolean(p.showFeatures)));
     spotsBtn.hidden = s.tracker.type === 'pointer';
   };
   const tracker = segmented(controls, 'tracker.type', TRACKER_INFO.map((t) => ({ value: t.id, icon: t.icon, label: t.title, alt: t.alt })),
     s.tracker.type, (v) => setTrackerUI(v));
   const R = TRACKER_RANGES;
+  let poseTrainSync = null;
   const optionFields = {
     multiplier: () => slider(controls, 'tracker.multiplier', { ...R.multiplier, value: c.multiplier, fmt: (v) => `${v.toFixed(1)}×`, onInput: (v) => { c.multiplier = v; configureTracker(); } }),
     smoothing: () => slider(controls, 'tracker.smoothing', { ...R.smoothing, value: p.smoothing ?? 0, fmt: pct, onInput: (v) => { p.smoothing = v; configureTracker(); } }),
@@ -1273,6 +1412,18 @@ function buildCamera(body) {
     returnTime: () => slider(controls, 'tracker.returnTime', { ...R.returnTime, value: Math.min(0.2, p.returnTime ?? RELATIVE_DEFAULTS.returnTime), fmt: (v) => `${v.toFixed(2)} s`, onInput: (v) => { p.returnTime = v; configureTracker(); } }),
     stillLimit: () => slider(controls, 'tracker.stillLimit', { ...R.stillLimit, value: p.stillLimit ?? RELATIVE_DEFAULTS.stillLimit, fmt: (v) => `${(v * 100).toFixed(1)}%`, onInput: (v) => { p.stillLimit = v; configureTracker(); } }),
     colorRange: () => slider(controls, 'tracker.colorRange', { ...R.colorRange, value: p.colorRange ?? 4, fmt: (v) => `${v}`, onInput: (v) => { p.colorRange = v; configureTracker(); } }),
+    poseTrain: () => {
+      const b = controls.button('tracker.poseTrain', () => { setPoseTraining(!state.pose.training); syncTrain(); });
+      const syncTrain = () => {
+        b.querySelector('.ctl-title').textContent = state.pose.training ? 'Stop Training' : 'Train Poses';
+        b.setAttribute('aria-pressed', String(state.pose.training));
+      };
+      syncTrain(); poseTrainSync = syncTrain;
+      return el('div', { className: 'row' }, b, el('span', { className: 'note', textContent: 'or double-tap the play screen' }));
+    },
+    poseLearn: () => slider(controls, 'tracker.poseLearn', { ...POSE_RANGES.learning, value: p.pose?.learning ?? POSE_DEFAULTS.learning, fmt: (v) => `${Math.round(v * 1000)}`, onInput: (v) => { p.pose = { ...POSE_DEFAULTS, ...p.pose, learning: v }; configureTracker(); } }),
+    poseMatch: () => slider(controls, 'tracker.poseMatch', { ...POSE_RANGES.matching, value: p.pose?.matching ?? POSE_DEFAULTS.matching, fmt: (v) => `${Math.round(v * 1000)}`, onInput: (v) => { p.pose = { ...POSE_DEFAULTS, ...p.pose, matching: v }; configureTracker(); } }),
+    poseEnhance: () => toggle(controls, 'tracker.poseEnhance', Boolean(p.pose?.enhance), (v) => { p.pose = { ...POSE_DEFAULTS, ...p.pose, enhance: v }; configureTracker(); }),
     colorClear: () => el('div', { className: 'row' }, controls.button('tracker.colorClear', () => { p.colorCodes = []; state.tracker?.clear?.(); saveLastSetup(); status('Colors forgotten. Double-click the video to track a color.'); })),
   };
   const options = el('div', { className: 'col' });
@@ -1324,7 +1475,7 @@ function buildCamera(body) {
   ));
   renderOptions();
   listDevices();
-  const cameraChanged = () => { camBtn.setAttribute('aria-pressed', String(camera.running)); };
+  const cameraChanged = () => { camBtn.setAttribute('aria-pressed', String(camera.running)); poseTrainSync?.(); };
   cameraChanged();
   return { cameraChanged, closed: () => cancelAnimationFrame(monitorRAF) };
 }

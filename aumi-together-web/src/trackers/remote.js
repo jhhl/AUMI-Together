@@ -4,7 +4,7 @@
 // goes back to running trackers on the page.
 
 /** Trackers that run in the worker (Face uses MediaPipe on the page). */
-export const WORKER_TRACKERS = ['motion', 'relative', 'color', 'distance'];
+export const WORKER_TRACKERS = ['motion', 'relative', 'color', 'distance', 'pose'];
 
 export class TrackerWorker {
   constructor({ onResult, onFail } = {}) {
@@ -68,6 +68,8 @@ export class TrackerWorker {
       configure: (p) => w.#post({ kind: 'configure', params: p }),
       reset: () => w.#post({ kind: 'reset' }),
       clear: () => w.#post({ kind: 'clear' }),
+      /** Pose tracker: training on or off */
+      setTraining: (on) => w.#post({ kind: 'train', on: Boolean(on) }),
       // relative trackers (Motion, Relative) have a cursor that a touch can move
       get cursor() { return ['motion', 'relative'].includes(w.type) ? w.cursorAt : undefined; },
       set cursor(at) { w.cursorAt = { ...at }; w.#post({ kind: 'cursor', at }); },

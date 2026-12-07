@@ -10,6 +10,7 @@
 import { rgbToCode } from './rgb4.js';
 import { MAX_FRAME_SIDE } from '../camera/camera.js';
 import { loadFaceDetector, FaceFinder, facePoint, detectorReady } from './blazeface.js';
+import { PoseTracker } from './pose.js';
 
 export const TRACKER_INFO = [
   { id: 'motion', title: 'Motion', icon: '🌊', alt: 'Cursor moves with the motion the camera sees', legacy: 'motion',
@@ -27,6 +28,9 @@ export const TRACKER_INFO = [
   { id: 'relative', title: 'Relative', icon: '⇔', alt: 'Motion picks one of four sounds around the center; stillness brings the cursor back', legacy: 'motion',
     options: ['multiplier', 'smoothing', 'features', 'minDist', 'sensitivity', 'stillLimit', 'returnTime', 'showFeatures'],
     help: 'The Motion tracker with four sound areas around the center: up, right, down and left (the first four sounds of the instrument, in its sound order). Moving pushes the cursor out from the center into an area. When the motion drops below the Still Below limit, the cursor glides back to the middle over the return time, so you can see it reset. (AUMI iOS "REL" instruments.)' },
+  { id: 'pose', title: 'Pose', icon: '🧍', alt: 'Trained poses play the sound boxes', legacy: 'pose',
+    options: ['poseTrain', 'poseLearn', 'poseMatch', 'poseEnhance', 'showFeatures'],
+    help: 'Not a tracker as such: it learns poses — still pictures from the camera — and when it sees one again it moves the cursor onto that pose\'s sound box. Double-tap (double-click) the play screen, or use Train Poses here, to start training; it forgets the old poses. Hold still in each pose until its number shows on the cursor: the first pose is "No Pose", which plays nothing (training plays a chord to show it was learned); then pose 1 plays the first sound box, pose 2 the second, and so on, up to 32. Double-tap again to stop training and play. Learn is how alike the pictures must be while holding a pose; Match is how close a picture must be to a pose to play it; Enhance stretches the contrast first. Show Poses shows the little pictures it compares, with bars for how well each matches. (AUMI iOS Pose Detector.)' },
   { id: 'pointer', title: 'Touch', icon: '👆', alt: 'Play with a finger, mouse or head-pointer', legacy: 'finger',
     options: [],
     help: 'The cursor follows your finger, mouse or any pointing device. No video is used; the background color is shown. (AUMI "finger" tracker.) Touch also works with every other tracker: while a finger or mouse button is down, it moves the cursor and the camera is ignored; when you let go, the camera tracker carries on from there.' },
@@ -371,6 +375,7 @@ export function makeTracker(type, params, hooks = {}) {
     case 'color': return new ColorTracker({ ...params, distance: false });
     case 'distance': return new ColorTracker({ ...params, distance: true });
     case 'face': return new FaceTracker(params, hooks);
+    case 'pose': return new PoseTracker(params);
     default: return null; // pointer: handled by DOM events
   }
 }

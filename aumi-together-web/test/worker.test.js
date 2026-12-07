@@ -117,7 +117,7 @@ test('TrackerWorker proxies the tracker: cursor only for relative trackers, asyn
   tw.set('relative', {});
   t.cursor = { x: 0.1, y: 0.9 };
   assert.deepEqual(w.posted.at(-1), { kind: 'cursor', at: { x: 0.1, y: 0.9 } });
-  assert.deepEqual(WORKER_TRACKERS, ['motion', 'relative', 'color', 'distance']);
+  assert.deepEqual(WORKER_TRACKERS, ['motion', 'relative', 'color', 'distance', 'pose']);
 });
 
 test('TrackerWorker gives up on an error so the page can track instead', async () => {

@@ -17,6 +17,7 @@ import { drawTransformed } from '../camera/camera.js';
 let tracker = null;
 let canvas = null; let ctx = null;
 let last = null; // the last tracker frame, for teaching colors
+let poseVersion = -1; // pose thumbnails are sent again only when they change
 
 function frame({ bitmap, vw, vh, opts, width, height, time, debug }) {
   if (!canvas) {
@@ -34,22 +35,30 @@ function frame({ bitmap, vw, vh, opts, width, height, time, debug }) {
   const r = tracker ? tracker.process(last) : { objects: [] };
   const ms = performance.now() - t0;
   let dbg = null;
+  if (!debug) poseVersion = -1; // send the pose pictures again when Show Poses is turned on
   if (debug && r.debug) {
     const d = r.debug;
     dbg = {
       size: d.size ?? { width, height },
       spots: d.spots?.map((s) => ({ x: s.x, y: s.y, moved: s.moved })),
-      box: d.box, face: d.face,
+      box: d.box, face: d.face, pose: d.pose && posePart(d.pose),
       area: d.area ? { hits: Int32Array.from(d.area.hits), width: d.area.width, height: d.area.height } : undefined,
     };
   }
-  postMessage({ kind: 'result', time, objects: r.objects ?? [], debug: dbg, ms, width, height });
+  postMessage({ kind: 'result', time, objects: r.objects ?? [], pose: r.pose, debug: dbg, ms, width, height });
+}
+
+function posePart(p) {
+  const fresh = p.version !== poseVersion;
+  poseVersion = p.version;
+  return { ...p, thumbs: fresh ? p.thumbs.map((t) => Uint16Array.from(t)) : undefined, live: p.live && Uint16Array.from(p.live), worst: p.worst && Uint16Array.from(p.worst) };
 }
 
 self.onmessage = ({ data: m }) => {
   try {
     switch (m.kind) {
-      case 'set': tracker = m.type ? makeTracker(m.type, m.params) : null; last = null; break;
+      case 'set': tracker = m.type ? makeTracker(m.type, m.params) : null; last = null; poseVersion = -1; break;
+      case 'train': tracker?.setTraining?.(m.on); break;
       case 'configure': tracker?.configure?.(m.params); break;
       case 'reset': tracker?.reset?.(); break;
       case 'clear': tracker?.clear?.(); break;

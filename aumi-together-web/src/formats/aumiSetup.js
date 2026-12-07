@@ -26,6 +26,7 @@ import { toText } from './bytes.js';
 import { makeMetadata } from '../model/metadata.js';
 import { REL_SUFFIX } from '../model/instrument.js';
 import { RELATIVE_DEFAULTS } from '../trackers/trackers.js';
+import { POSE_DEFAULTS } from '../trackers/pose.js';
 import { LAYOUT_MACROS, RETIRED_LAYOUTS } from '../model/layout.js';
 import {
   LAYOUTS, POLYPHONY, TRACKERS, ACTIONS, CHORDS, DITS, enumValue, enumIndex,
@@ -37,8 +38,7 @@ export const SETUP_FORMAT_VERSION = 1;
 export const ENVIRONMENT_VERSION = '2.0';
 /** Plist environment versions that can be read (AUMI iOS 1.x, and 2.0 as AUMI Together writes it). */
 export const IOS_ENVIRONMENT_VERSIONS = ['1.0', '1.1', '1.2', '2.0'];
-/** AUMI iOS PoseDetector.h defaults. */
-export const POSE_DEFAULTS = Object.freeze({ learning: 0.05, matching: 0.15, enhance: false });
+export { POSE_DEFAULTS }; // AUMI iOS PoseDetector.h defaults
 const LEGACY_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'];
 
 /** Environments.m -defaultEnvironmentsDict, used to fill gaps in old files. */
@@ -305,7 +305,7 @@ export function legacyToSetup(dict, fileName = '') {
         returnTime: env20 ? Math.min(0.2, Math.max(0.1, num(E.relativeReturnTime, RELATIVE_DEFAULTS.returnTime))) : RELATIVE_DEFAULTS.returnTime,
         facePoint: env20 && ['nose', 'forehead', 'halo'].includes(E.facePoint) ? E.facePoint : 'nose', // Face tracker: where the cursor goes
         stillLimit: env20 ? Math.min(0.05, Math.max(0.001, num(E.relativeStillLimit, RELATIVE_DEFAULTS.stillLimit))) : RELATIVE_DEFAULTS.stillLimit,
-        // AUMI iOS pose tracker (environment 1.2); kept for setups, not used here yet. 0 means default.
+        // AUMI iOS pose tracker (environment 1.2). 0 means default.
         pose: {
           learning: env12 && num(E.pose_learning_sensitivity, 0) ? num(E.pose_learning_sensitivity, 0) : POSE_DEFAULTS.learning,
           matching: env12 && num(E.pose_matching_sensitivity, 0) ? num(E.pose_matching_sensitivity, 0) : POSE_DEFAULTS.matching,
@@ -361,10 +361,6 @@ export function legacyToSetup(dict, fileName = '') {
     },
     logging: { movement: false, events: false }, // AUMI never restores recording on load (Setup -adjustSetup)
   };
-  if (setup.tracker.type === 'pose') {
-    warnings.push('The Pose tracker (AUMI iOS 2.2.3) is not in AUMI Together yet; using the Motion tracker. Its pose settings are kept.');
-    setup.tracker.type = 'motion';
-  }
   if (!env20) migrateToV2(setup); // AUMI iOS 1.x
   return { setup: makeSafe(setup), warnings, legacy: dict };
 }

@@ -33,7 +33,7 @@ they are very different from AUMI iOS environments. Reading a setup checks its v
   `cameraMirror`, `smooth`, `boxFraction`) or 1.2 (adds the pose tracker's
   `pose_learning_sensitivity`, `pose_matching_sensitivity`, `pose_enhance`). As AUMI iOS does,
   an unknown environment version gets the default environment. Setups using the Pose tracker
-  open with the Motion tracker (no pose tracker here yet); their pose settings are kept.
+  open with it (see *Pose* below), with their Learn, Match and Enhance settings.
 - *Save for AUMI iOS* writes setup 1.5 with environment 2.0, the version AUMI iOS is moving to
   (AUMI iOS 2.2.3 and earlier ignore environments they don't know): it adds the Relative tracker
   (`trackerType` 6), `relativeReturnTime`, `relativeStillLimit`, `brightness` and `contrast`, plus
@@ -99,10 +99,23 @@ The interface is screen based, not menu based, following the iOS app:
     on/off, Hide Video, resolution (AUMI's four presets), digital zoom, and new: rotate
     0/90/180/270, mirror (on for front cameras, as AUMI), brightness and contrast. The camera
     image is drawn by the play canvas through the same transform the trackers see, so they line up.
-  - *Tracker:* Motion, Face, Color, Distance, Touch, with **Show Spots / Show Areas**, and only
+  - *Tracker:* Motion, Relative, Face, Color, Distance, Pose, Touch, with **Show Spots / Show Areas / Show Poses**, and only
     the settings that tracker has. Motion: Multiply Motion (1–4×), Smoothing (new), Track Spots
     (32–400), Closeness (1–8 px), Sensitivity (0–3 px). Color and Distance: Color Range (1–8),
     Forget colors. Face and Touch: none.
+  - *Pose* (AUMI iOS 2.2.3 Pose Detector, `src/trackers/pose.js`, runs in the tracker worker):
+    a **double tap** on the play screen (or *Train Poses*) swaps training and playing.
+    Each frame becomes a 64×48 thumbnail in the color tracker's 4096 colors (*Enhance*: an
+    ends-in contrast stretch first). Training: when the newest thumbnail is within *Learn* of
+    the 29 before it, the picture has held still; unless it matches a learned pose (within half
+    of *Match*) it is learned as the next pose. Pose 0 is **No Pose** (training plays a chord),
+    pose n is sound box n, up to 32. Playing: the closest pose within *Match* moves the cursor
+    onto its sound box (a hit, as if the cursor went there); No Pose parks the cursor in the
+    corner. The cursor shows AUMI's pose pictures (yellow ring, green numbers while training;
+    eye, yellow numbers, NO POSE while playing, from `public/img/pose`). Comparison is iOS's:
+    pixels differing by more than 16 in a channel are counted, and the result is their average
+    difference. **Show Poses** draws the thumbnails at the top right with match bars. SILENCE
+    stops training. Poses are not saved with the setup (as in iOS).
 - **Timing and Chords** (QuantOptions). Every note goes through a scheduler (a port of AUMI's
   EventQueue), so one sound box entered can play many notes:
   - *Timing:* None (play now), Last (on the beat; the last box passed in a beat wins), Dotted,
@@ -188,7 +201,7 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
   layouts, trackers) followed the 2021 `master` and still need checking against `rel2.2.3`
   (memory sequencer, new sound-order patterns, Slendro scale, velocity, pose tracker).
 - The EXS reader has only been tested against a synthetic file, not a real Logic instrument.
-- Motion, Relative, Color and Distance run in a Web Worker (`src/trackers/trackerWorker.js`, page side `src/trackers/remote.js`), on every new camera frame (`requestVideoFrameCallback`), one frame in flight, so a slow device skips frames instead of falling behind. Face (MediaPipe) and Touch run on the page; if the worker can't start or fails, the page tracks instead, about 30 times a second. As in AUMI iOS, the trackers keep working buffers big enough for the largest frame (320×320) and reuse them; the camera image itself is still a new `ImageData` each frame (browsers can't read pixels into an existing buffer). The motion tracker takes about 0.2–1.4 ms per frame with 64 spots and 5 ms with 400.
+- Motion, Relative, Color, Distance and Pose run in a Web Worker (`src/trackers/trackerWorker.js`, page side `src/trackers/remote.js`), on every new camera frame (`requestVideoFrameCallback`), one frame in flight, so a slow device skips frames instead of falling behind. Face (MediaPipe) and Touch run on the page; if the worker can't start or fails, the page tracks instead, about 30 times a second. As in AUMI iOS, the trackers keep working buffers big enough for the largest frame (320×320) and reuse them; the camera image itself is still a new `ImageData` each frame (browsers can't read pixels into an existing buffer). The motion tracker takes about 0.2–1.4 ms per frame with 64 spots and 5 ms with 400.
 - AUMI's 12 color-set preset buttons and the "Color Box" color-reduction view are not there yet.
 - Face "Show Spots" draws a box; AUMI's eye and mouth icons are not drawn yet.
 - Skins only cover sound areas, guide, cursor and background.
