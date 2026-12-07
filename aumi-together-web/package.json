@@ -2,13 +2,15 @@
   "name": "aumi-together",
   "version": "0.2.0",
   "private": true,
-  "description": "AUMI Together — web prototype of AUMI (Adaptive Use Musical Instrument)",
+  "description": "AUMI Together \u2014 web prototype of AUMI (Adaptive Use Musical Instrument)",
   "type": "module",
   "scripts": {
     "test": "node --test test/",
     "instruments:index": "node tools/instruments.mjs index",
     "instruments:migrate": "node tools/instruments.mjs migrate",
-    "serve": "python3 -m http.server 8765 --bind 127.0.0.1"
+    "serve": "node tools/serve.mjs 8765"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

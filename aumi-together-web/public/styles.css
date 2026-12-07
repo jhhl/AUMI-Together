@@ -163,3 +163,13 @@ h2 { font-size: .95rem; margin: 8px 0 0; color: var(--muted); }
   .ctl-field.has-out > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
 }
 #playbuttons .ctl.reset { background: #d32f2f; color: #fff; font-weight: 800; border-color: #8e0000; }
+
+/* More AUMI Instruments */
+.more-url { align-items: end; }
+.more-url .ctl-field { flex: 1; min-width: min(100%, 320px); }
+.more-url input { width: 100%; }
+.more-list { max-height: none; }
+.more-list li.found { background: #f9d48a; }
+.more-list li.found:nth-child(odd) { background: #f3c66d; }
+.more-list li.section-head { background: var(--box); font-weight: 700; cursor: default; color: var(--muted); }
+@media (prefers-color-scheme: dark) { .more-list li.found, .more-list li.found:nth-child(odd) { background: #6b4e12; } }

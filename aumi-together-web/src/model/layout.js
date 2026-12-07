@@ -2,17 +2,33 @@
 // Coordinates are ZO (0..1). The whole layout is then fitted into the setup's span
 // (AUMI "targetSpan": the centered sub-rectangle the sound areas occupy).
 //
-// Each area: { index, quad:[x0,y0, x1,y1, x2,y2, x3,y3], bbox:{x,y,w,h}, center:{x,y} }
+// Each area: { index, quad:[x0,y0, x1,y1, ...], bbox:{x,y,w,h}, center:{x,y} }
+// A "quad" is a polygon: 4 corners for boxes, more for ring segments with curved edges.
 
 export const LAYOUT_MACROS = [
   { id: 'vertical', title: 'Vertical strips', icon: '▥', alt: 'Sound areas as vertical strips', legacy: 0 },
   { id: 'horizontal', title: 'Horizontal strips', icon: '▤', alt: 'Sound areas as horizontal strips', legacy: 1 },
   { id: 'grid', title: 'Grid', icon: '▦', alt: 'Sound areas in a grid, first sounds in the center', legacy: 2 },
-  { id: 'circle', title: 'Circle', icon: '◯', alt: 'Sound areas around a circle', legacy: 3 },
-  { id: 'ring', title: 'Ring segments', icon: '◔', alt: 'Sound areas as pie segments of a ring' },
-  { id: 'semicircle', title: 'Semicircle', icon: '◠', alt: 'Sound areas along an arch' },
-  { id: 'spiral', title: 'Spiral', icon: '🌀', alt: 'Sound areas along a spiral from the center' },
+  { id: 'circle', title: 'Circle', icon: '◯', alt: 'Sound areas as segments of a ring', legacy: 3 },
+  { id: 'semicircle', title: 'Semicircle', icon: '◠', alt: 'Sound areas as segments of an arch' },
 ];
+
+/** Layouts that are no longer offered, and what setups that used them get instead. */
+export const RETIRED_LAYOUTS = { ring: 'circle', spiral: 'circle' };
+
+/**
+ * A ring segment between angles a0..a1 (radians, 0 = up, clockwise) and radii f0..f1 (fractions
+ * of the outer radii rx, ry around cx, cy), with curved edges: one corner every ~6°.
+ */
+function segment(cx, cy, rx, ry, f0, f1, a0, a1) {
+  const k = Math.max(1, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 30)));
+  const p = (f, a) => [cx + rx * f * Math.sin(a), cy - ry * f * Math.cos(a)];
+  const pts = [];
+  for (let i = 0; i <= k; i++) pts.push(...p(f1, a0 + ((a1 - a0) * i) / k)); // outer edge
+  for (let i = k; i >= 0; i--) pts.push(...p(f0, a0 + ((a1 - a0) * i) / k)); // inner edge, back
+  return pts;
+}
+const RING_INNER = 0.36; // inner radius as a fraction of the outer one
 
 const rectQuad = (x, y, w, h) => [x, y, x + w, y, x + w, y + h, x, y + h];
 
@@ -77,44 +93,27 @@ export function layoutQuads(n, { macro = 'vertical', reverse = false, gap = 0.05
       }
       break;
     }
+    case 'ring': // retired: same as circle
+    case 'spiral': // retired
     case 'circle': {
-      const shrunk = Math.min(0.25, 2 / n);
-      const r = 0.5 - shrunk / 2;
+      // segments of a ring, the first at the top, going clockwise (counterclockwise reversed)
       const inc = ((reverse ? -1 : 1) * 2 * Math.PI) / n;
+      const pad = n === 1 ? 0 : Math.abs(inc) * Math.min(0.45, gap * 1.2) / 2;
+      const span = Math.abs(inc) / 2 - pad;
       for (let i = 0; i < n; i++) {
         const a = i * inc;
-        quads.push(rectQuad(0.5 + r * Math.sin(a) - shrunk / 2, 0.5 - r * Math.cos(a) - shrunk / 2, shrunk, shrunk));
-      }
-      break;
-    }
-    case 'ring': {
-      const r0 = 0.18; const r1 = 0.5;
-      const inc = ((reverse ? -1 : 1) * 2 * Math.PI) / n;
-      const pad = Math.abs(inc) * Math.min(0.45, gap * 1.2) / 2;
-      for (let i = 0; i < n; i++) {
-        const a0 = i * inc - inc / 2 + pad; const a1 = i * inc + inc / 2 - pad;
-        const p = (r, a) => [0.5 + r * Math.sin(a), 0.5 - r * Math.cos(a)];
-        quads.push([...p(r1, a0), ...p(r1, a1), ...p(r0, a1), ...p(r0, a0)]);
+        quads.push(segment(0.5, 0.5, 0.5, 0.5, RING_INNER, 1, a - span, a + span)); // n = 1: the whole ring
       }
       break;
     }
     case 'semicircle': {
-      const s = Math.min(0.22, 2.4 / n);
-      const r = 0.5 - s / 2;
+      // segments of an arch standing on the bottom edge, left to right (right to left reversed)
+      const inc = Math.PI / n;
+      const pad = inc * Math.min(0.45, gap * 1.2) / 2;
       for (let i = 0; i < n; i++) {
-        const t = n === 1 ? 0.5 : i / (n - 1);
-        const a = Math.PI * (reverse ? t : 1 - t);
-        quads.push(rectQuad(0.5 + r * Math.cos(a) - s / 2, 0.95 - s - r * Math.sin(a) * 1.6 + r * 0.1, s, s));
-      }
-      break;
-    }
-    case 'spiral': {
-      const s = Math.min(0.2, 1.6 / Math.sqrt(n * 4));
-      for (let i = 0; i < n; i++) {
-        const t = n === 1 ? 0 : i / (n - 1);
-        const a = (reverse ? -1 : 1) * t * Math.PI * 3.2;
-        const r = t * (0.5 - s / 2);
-        quads.push(rectQuad(0.5 + r * Math.sin(a) - s / 2, 0.5 - r * Math.cos(a) - s / 2, s, s));
+        const k = reverse ? n - 1 - i : i;
+        const a0 = -Math.PI / 2 + k * inc + pad; const a1 = a0 + inc - 2 * pad;
+        quads.push(segment(0.5, 1, 0.5, 1, RING_INNER, 1, a0, a1));
       }
       break;
     }
@@ -127,15 +126,7 @@ export function layoutQuads(n, { macro = 'vertical', reverse = false, gap = 0.05
       }
     }
   }
-  if (['circle', 'semicircle', 'spiral'].includes(macro)) return quads.map((q) => scaleQuad(q, Math.min(1, (1 - gap) / 0.95)));
   return quads;
-}
-
-/** Shrink a quad around its center (spacing for macros whose boxes don't tile). */
-function scaleQuad(q, k) {
-  if (k === 1) return q;
-  const cx = (q[0] + q[2] + q[4] + q[6]) / 4; const cy = (q[1] + q[3] + q[5] + q[7]) / 4;
-  return q.map((v, i) => (i % 2 === 0 ? cx + (v - cx) * k : cy + (v - cy) * k));
 }
 
 /** Relative instruments: 4 areas around the center (up, right, down, left). */
@@ -155,7 +146,7 @@ export function quadInfo(quad) {
   const x = Math.min(...xs); const y = Math.min(...ys);
   return {
     bbox: { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y },
-    center: { x: xs.reduce((a, b) => a + b) / 4, y: ys.reduce((a, b) => a + b) / 4 },
+    center: { x: xs.reduce((a, b) => a + b) / xs.length, y: ys.reduce((a, b) => a + b) / ys.length },
   };
 }
 
@@ -170,10 +161,11 @@ export function buildAreas(slots, setup, inst) {
   });
 }
 
-/** Ray-casting point-in-polygon for a quad. */
+/** Ray-casting point-in-polygon for a quad (any number of corners). */
 export function pointInQuad(x, y, q) {
   let inside = false;
-  for (let i = 0, j = 3; i < 4; j = i++) {
+  const n = q.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
     const xi = q[i * 2]; const yi = q[i * 2 + 1]; const xj = q[j * 2]; const yj = q[j * 2 + 1];
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }

@@ -14,6 +14,9 @@ import { sfzToInstrument } from './formats/sfz.js';
 import { parseSoundFont, soundFontPresetToInstrument } from './formats/soundfont.js';
 import { exsToInstrument, isExs } from './formats/exs.js';
 import { archiveKind } from './formats/archive.js';
+import {
+  CATALOG_SORTS, DEFAULT_CATALOG, catalogURL, archiveURL, parseCatalog, entryIcon, isLoaded, sortCatalog, searchCatalog, niceSize,
+} from './formats/webAumiInsts.js';
 import { extname } from './formats/bytes.js';
 import { DITS, DIT_ICONS } from './model/legacyEnums.js';
 import { localized } from './model/metadata.js';
@@ -112,7 +115,7 @@ function loadInstrumentFile(url) {
 
 /** Entry + its derived relative (⇔) entry. */
 function withRelative(entry) {
-  if (!canBeRelative(entry)) return [entry];
+  if (!canBeRelative(entry) || entry.instrument?.noRelative) return [entry]; // AIMetadata types without "rel"
   const name = entry.metadata.name + REL_SUFFIX;
   return [entry, {
     ...entry, id: `${entry.id}~rel`, kind: 'relative', scalable: false, order: entry.order + 300,
@@ -196,7 +199,16 @@ function applySetup(input, { warnings = [], label = '' } = {}) {
   const inst = findInstrument(s.instrument) ?? state.builtins[0];
   const msgs = [...warnings];
   if (!findInstrument(s.instrument) && s.instrument.name) {
-    msgs.push(`Instrument "${s.instrument.name}" is not available here${s.instrument.originURL ? ` (origin: ${s.instrument.originURL})` : ''}; using ${inst?.metadata.name}.`);
+    if (s.instrument.originURL) {
+      // AUMI: "if the setup knows where the sound came from, it can load it up from there"
+      msgs.push(`Instrument "${s.instrument.name}" is not here yet: downloading it from ${s.instrument.originURL} …`);
+      const want = { ...s.instrument }; // a copy: selecting the stand-in instrument changes s.instrument
+      installFromURL(want.originURL, { name: want.name }).then((added) => {
+        if (state.setup !== setup) return; // another setup was chosen meanwhile
+        const got = findInstrument(want) ?? added.find((e) => e.metadata.name === want.name) ?? added[0];
+        if (got) selectInstrument(got, { keepAssignment: true });
+      }).catch((e) => status(`Could not download "${want.name}": ${e.message}`, 12000));
+    } else msgs.push(`Instrument "${s.instrument.name}" is not available here; using ${inst?.metadata.name}.`);
   }
   if (inst) selectInstrument(inst, { keepAssignment: true });
   refreshUI();
@@ -223,6 +235,54 @@ function download(name, text, type) {
 }
 
 // ---------------------------------------------------------------- importing instruments
+
+/**
+ * Fetch from an AUMI instrument site. Those sites don't send CORS headers, so when the browser
+ * may not read them directly, ask this site's /aumiinst-proxy relay (tools/serve.mjs has one).
+ */
+const relayHosts = new Set(); // hosts the browser may not read directly (this session)
+async function fetchRemote(url) {
+  const host = new URL(url).host;
+  let direct = null;
+  if (!relayHosts.has(host)) {
+    try { direct = await fetch(url, { cache: 'no-store' }); } catch { relayHosts.add(host); } // blocked (CORS) or offline
+  }
+  if (direct?.ok) return new Uint8Array(await direct.arrayBuffer());
+  if (direct) throw new Error(`${direct.status} ${direct.statusText} from ${host}`);
+  let relayed;
+  try { relayed = await fetch(`${location.origin}/aumiinst-proxy?url=${encodeURIComponent(url)}`, { cache: 'no-store' }); } catch { relayed = null; }
+  if (relayed?.ok) return new Uint8Array(await relayed.arrayBuffer());
+  if (relayed && relayed.status !== 404) throw new Error(`${relayed.status}: ${(await relayed.text()).slice(0, 200)}`);
+  throw new Error(`${new URL(url).host} doesn't let web pages read its files (no CORS), and this server has no relay. `
+    + 'Run AUMI Together with "npm run serve", or download the .aumiinst file and use Import.');
+}
+
+/** Installed user instruments, for the ✓ on the More list. */
+const installedInstruments = () => state.imported.filter((e) => e.instrument && !e.derived)
+  .map((e) => ({ name: e.metadata.name, source: e.instrument.source?.url || e.instrument.metadata?.source }));
+
+/**
+ * Download an .aumiinst (AUMI Setup -downloadAndInstall:) and keep it in this browser
+ * (IndexedDB; AUMI iOS keeps it in Documents). A newer copy replaces the old one.
+ * @returns {Promise<object[]>} the new instrument entries
+ */
+async function installFromURL(originURL, { name = '' } = {}) {
+  const url = archiveURL(originURL);
+  const fileName = decodeURIComponent(new URL(url).pathname.split('/').pop() || `${name || 'instrument'}.aumiinst`);
+  status(`Downloading ${name || fileName} …`, 60000);
+  const bytes = await fetchRemote(url);
+  if (archiveKind(bytes) === 'unknown') throw new Error('the download is not an AUMI instrument archive');
+  const r = await readAumiInst(bytes, { fileName, originURL });
+  if (!r.instruments.length) throw new Error(r.warnings.join(' ') || 'no instruments in the archive');
+  await saveImport(r);
+  state.imported = (await instrumentsStore.values()).flatMap((i) => withRelative(importedEntry(i))).sort(byOrderThenName);
+  instList.setItems(allInstruments());
+  requestPersistence();
+  const ids = new Set(r.instruments.map((i) => i.id));
+  const added = state.imported.filter((e) => ids.has(e.id));
+  status([`Installed ${name || fileName}: ${added.map((e) => e.metadata.name + (e.kind === 'loop' ? ' (loops)' : '')).join(', ')}.`, ...r.warnings].join('\n'), 6000);
+  return added;
+}
 
 async function importFiles(fileList) {
   const files = [...fileList];
@@ -335,7 +395,12 @@ function setTracker(type, { fromSetup = false } = {}) {
 async function startCamera() {
   const c = state.setup.camera;
   try {
-    await camera.startCamera({ facing: c.facing, deviceId: c.deviceId, preset: c.preset });
+    let deviceId = c.deviceId;
+    // a camera chosen by name (AUMI iOS 1.1 "cameraWhich", or remembered here): find it again
+    if (!deviceId && c.label) {
+      try { deviceId = (await Camera.listCameras()).find((d) => d.label === c.label)?.id ?? ''; } catch { /* no list */ }
+    }
+    await camera.startCamera({ facing: c.facing, deviceId, preset: c.preset });
     state.tracker?.reset?.();
   } catch (e) {
     status(`Camera unavailable: ${e.message}`, 8000);
@@ -459,7 +524,7 @@ function drawAreas(ctx, W, H, areas, skin, { active = null, showNames = false, l
     const q = a.quad;
     ctx.beginPath();
     ctx.moveTo(q[0] * W, q[1] * H);
-    for (let i = 2; i < 8; i += 2) ctx.lineTo(q[i] * W, q[i + 1] * H);
+    for (let i = 2; i < q.length; i += 2) ctx.lineTo(q[i] * W, q[i + 1] * H);
     ctx.closePath();
     const on = a === active || (flashes.has(a.index) && performance.now() - flashes.get(a.index) < 140);
     ctx.fillStyle = `rgba(${rgb},${on ? Math.min(1, c.a * 0.75 + 0.15) : c.a * 0.25})`;
@@ -618,6 +683,7 @@ const SCREENS = {
   sounds: { title: 'Sound Order', build: buildSounds },
   camera: { title: 'Video Camera and Trackers', build: buildCamera },
   timing: { title: 'Timing and Chords', build: buildTiming },
+  more: { title: 'More AUMI Instruments', build: buildMore, parent: 'instruments' },
 };
 
 function openScreen(id) {
@@ -644,6 +710,7 @@ function closeScreen({ focus = true } = {}) {
   screen = null;
   $('#screens').replaceChildren();
   saveLastSetup();
+  if (SCREENS[id]?.parent) { openScreen(SCREENS[id].parent); return; } // More → back to Instruments
   if (focus) $(`#playbuttons [data-control-id="play.${id}"]`)?.focus();
 }
 
@@ -823,7 +890,8 @@ function buildInstruments(body) {
   syncScale();
 
   body.append(cols(
-    [listField, el('div', { className: 'row' }, controls.button('inst.import', () => importInput.click()),
+    [listField, el('div', { className: 'row' }, controls.button('inst.more', () => openScreen('more')),
+      controls.button('inst.import', () => importInput.click()),
       controls.button('inst.importFolder', () => folderInput.click()), del), importInput, folderInput,
     noteCountField(), scale, base,
     toggle(controls, 'layout.names', s.layout.showNames, (v) => { s.layout.showNames = v; saveLastSetup(); })],
@@ -940,7 +1008,10 @@ function buildCamera(body) {
   };
   async function chooseSource(v) {
     if (v === 'file') { fileInput.click(); return; }
-    if (v === 'user' || v === 'environment') { c.facing = v; c.deviceId = ''; c.mirror = v === 'user'; mirror.set(c.mirror); } else c.deviceId = v;
+    if (v === 'user' || v === 'environment') { c.facing = v; c.deviceId = ''; c.label = ''; c.mirror = v === 'user'; mirror.set(c.mirror); } else {
+      c.deviceId = v;
+      try { c.label = (await Camera.listCameras()).find((d) => d.id === v)?.label ?? ''; } catch { c.label = ''; } // saved for other devices
+    }
     cam();
     await startCamera();
     listDevices();
@@ -1006,6 +1077,90 @@ function buildCamera(body) {
   const cameraChanged = () => { camBtn.setAttribute('aria-pressed', String(camera.running)); };
   cameraChanged();
   return { cameraChanged };
+}
+
+// ---- More AUMI Instruments (MoreInstsViewController + WebAUMIInsts)
+
+const more = { url: DEFAULT_CATALOG, sort: 'original', search: '', entries: null, sections: [], error: '' };
+
+function buildMore(body) {
+  const urlField = textField(controls, 'more.url', more.url, (v) => { more.url = catalogURL(v) || DEFAULT_CATALOG; urlField.set(more.url); prefsStore.put('moreCatalog', more.url).catch(() => {}); load(); });
+  const reload = controls.button('more.reload', () => load());
+  const sort = segmented(controls, 'more.sort', CATALOG_SORTS.map((o) => ({ value: o.id, label: o.title, alt: o.alt })), more.sort,
+    (v) => { more.sort = v; render(); list.scrollTop = 0; }, { small: true });
+  const search = el('input', { type: 'search', placeholder: 'Search names, descriptions, credits', value: more.search });
+  search.setAttribute('aria-label', 'Search the instruments');
+  search.addEventListener('input', () => { more.search = search.value; render(); list.scrollTop = 0; });
+  const info = el('div', { className: 'note' });
+  const list = el('ul', { className: 'sslist-items more-list' });
+  list.setAttribute('aria-label', 'AUMI Instruments on the web');
+  const busy = new Set();
+
+  async function load() {
+    more.entries = null; more.error = ''; render();
+    try {
+      const { entries, sections } = parseCatalog(new TextDecoder().decode(await fetchRemote(more.url)));
+      Object.assign(more, { entries, sections });
+    } catch (e) { more.error = e.message; more.entries = []; }
+    render();
+  }
+
+  async function get(entry, li) {
+    if (busy.has(entry.uiName)) return;
+    busy.add(entry.uiName); render();
+    try {
+      const added = await installFromURL(entry.originURL, { name: entry.uiName });
+      const pick = added.find((e) => e.kind !== 'loop') ?? added[0];
+      if (pick) selectInstrument(pick);
+    } catch (e) { status(`Could not install ${entry.uiName}: ${e.message}`, 15000); }
+    busy.delete(entry.uiName); render();
+    li?.isConnected && li.focus();
+  }
+
+  function row(e, found, i) {
+    const loaded = isLoaded(e, installedInstruments());
+    const li = el('li', { tabIndex: 0, className: `item${found ? ' found' : ''}` },
+      el('span', { className: 'ic', textContent: entryIcon(e) }),
+      el('span', {},
+        el('div', { className: 'nm', textContent: `${e.uiName}${loaded ? ' ✓' : ''} (${niceSize(e.size)})` }),
+        el('div', { className: 'sub', textContent: e.desc })),
+      el('span', { className: 'meta', textContent: busy.has(e.uiName) ? 'Downloading…' : e.credit }));
+    li.dataset.index = i;
+    li.setAttribute('aria-label', `${e.uiName}, ${e.section}, ${niceSize(e.size)} bytes${loaded ? ', loaded' : ''}. ${e.desc}. By ${e.credit}.`);
+    li.addEventListener('click', () => get(e, li));
+    li.addEventListener('keydown', (k) => {
+      if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); get(e, li); }
+      if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); (k.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling)?.focus(); }
+    });
+    return li;
+  }
+
+  function render() {
+    if (!more.entries) { info.textContent = `Loading the instrument list from ${more.url} …`; list.replaceChildren(); return; }
+    if (more.error) { info.textContent = `Could not load the list: ${more.error}`; list.replaceChildren(); return; }
+    const installed = installedInstruments();
+    const sorted = sortCatalog(more.entries, more.sort, (e) => isLoaded(e, installed));
+    const { entries, found } = searchCatalog(sorted, more.search);
+    const loadedCount = more.entries.filter((e) => isLoaded(e, installed)).length;
+    info.textContent = `${more.entries.length} instruments, ${loadedCount} loaded (✓)${more.search ? `; ${found} found` : ''}. Choose one to download it and keep it in this browser.`;
+    const kids = [];
+    let section = null;
+    entries.forEach((e, i) => {
+      if (more.sort === 'section' && !more.search && e.section !== section) {
+        section = e.section;
+        kids.push(el('li', { className: 'section-head', textContent: section || 'Other' }));
+      }
+      kids.push(row(e, i < found, i));
+    });
+    list.replaceChildren(...kids);
+  }
+
+  body.append(el('div', { className: 'col' },
+    el('div', { className: 'row more-url' }, urlField, reload),
+    sort, search, info, list));
+  if (!more.entries?.length || more.error) {
+    prefsStore.get('moreCatalog').then((u) => { if (u && u !== more.url) { more.url = u; urlField.set(u); } }).catch(() => {}).finally(load);
+  } else render();
 }
 
 // ---- Timing and Chords (QuantOptionsViewController)

@@ -10,11 +10,27 @@ except audio/camera/DOM, in Node (which is how they are tested).
 
 ```bash
 npm run serve        # then open http://localhost:8765/public/index.html
-npm test             # 48 tests, Node 18+
+npm test             # 55 tests, Node 18+
 ```
 
-On your own server, serve the whole `aumi-together-web/` folder (the page loads `../src/`),
-from any subdirectory, and use HTTPS so the camera and the on-disk sound cache work.
+`npm run serve` is `tools/serve.mjs`: it serves the folder without caching and relays AUMI
+instrument downloads (`/aumiinst-proxy`), because aumiapp.com doesn't send CORS headers, so a web
+page from another site can't read its instrument list or archives. The relay only fetches from
+aumiapp.com and jhhl.net. On your own server, serve the whole `aumi-together-web/` folder (the page
+loads `../src/`), from any subdirectory, and use HTTPS so the camera and the on-disk sound cache
+work; for *More…*, give it the same relay, or have the instrument site send
+`Access-Control-Allow-Origin` (then the page reads it directly).
+
+## Versions
+
+AUMI Together's setups are JSON with `environmentVersion: "2.0"` (`ENVIRONMENT_VERSION`), since
+they are very different from AUMI iOS environments. Reading a setup checks its version:
+- AUMI Together JSON: 2.x; another major version is read as far as possible, with a warning.
+- AUMI iOS plist: setup versions 1.0–1.5, environment 1.0 (`cameraFrontBack`) or 1.1 (AUMI iOS
+  2.2: `cameraWhich`, `cameraRotation` 0°/180°, `cameraMirror`, `smooth`, `boxFraction`). As
+  AUMI iOS does, an unknown environment version gets the default environment.
+- *Save for AUMI iOS* writes setup 1.5 with environment 1.1 (AUMI iOS ignores environments it
+  doesn't know), plus `cameraFrontBack` for older AUMI versions.
 
 ## Screens, like AUMI for iOS
 
@@ -34,14 +50,24 @@ The interface is screen based, not menu based, following the iOS app:
 - **Looks** (ColoringViewController): choose *Cursor*, *Boxes* or *Backgr.*, then pick a color with
   AUMI's color picker (a port of PickAFewColorsView: grays, then hue rows at 3 saturations ×
   2 brightness levels, brightness warped toward light), and set *Opacity* (25–100%) and *Size*
-  (cursor 70–300 pt, box border 1–20 pt). Also the layout (AUMI's layout images, plus ring,
-  semicircle and spiral), *Reverse*, **Spacing** between sound areas (new; iOS was fixed at 5%),
+  (cursor 70–300 pt, box border 1–20 pt). Also the layout (AUMI's: vertical, horizontal, grid, circle, semicircle;
+  circle and semicircle areas are segments of a ring or an arch with curved edges, and loop
+  instruments use the ring; setups from earlier prototypes with ring or spiral open as circle), *Reverse*, **Spacing** between sound areas (new; iOS was fixed at 5%),
   names, lock, and video on/off. A preview shows all three colors and the cursor.
 - **Instruments** (ConfigViewiPad): the list with each instrument's AUMI icon, number of sounds,
   scale and base note (melodic instruments), names, volume, cutoff, ♫♫ / ♪ / |♪| / ♪… polyphony
   (♪… *Monophonic whole* is new: a sound is never cut off; new notes wait until it has finished,
   then the last sound box chosen plays),
-  velocity range, MIDI, import and delete.
+  velocity range, MIDI, import and delete, and **More…**.
+- **More AUMI Instruments** (MoreInstsViewController, WebAUMIInsts): the list from aumiapp.com
+  (or another list: type a URL, or "aumi" / "jhhl"), with ♬ / 🥁 / 😀, size, description and
+  credit; ✓ for instruments already here. Sorts: Original, Name, Section, Credits, Newest,
+  Loaded, Biggest. Search brings matching names, descriptions and credits to the top,
+  highlighted. Choose one to download it: it is kept in this browser (IndexedDB; AUMI iOS keeps
+  it in Documents), selected, and a newer download replaces it. A `metadata.json` in the
+  instrument (AIMetadata) sets its name (and Spanish name), description, icon, author, tags,
+  canonical source and which kinds (melodic, perc, loop, rel) to make. A setup whose instrument
+  isn't here downloads it from the setup's `originURL`, as AUMI 1.5 does.
 - **Sound Order** (SOViewController): number of sounds (< slider >) and the order (Clear,
   Restore, Silence, 🚫, ⬆︎, ⬇︎).
 - **Video Camera and Trackers** (VideoOptions), organized as in AUMI's instructions:
@@ -102,7 +128,8 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 | Area | File | What it does |
 |---|---|---|
 | Formats | `src/formats/plist.js` | XML **and binary** plist reader, XML writer |
-| | `src/formats/aumiSetup.js` | `.aumi` setups: AUMI iOS 1.0–1.5 (plist) and new JSON → one `Setup` object; export back to JSON or iOS 1.5 plist |
+| | `src/formats/aumiSetup.js` | `.aumi` setups: AUMI iOS 1.0–1.5 (plist, environment 1.0/1.1) and JSON (environment 2.0) → one `Setup` object; export back to JSON or iOS 1.5 plist (environment 1.1) |
+| | `src/formats/webAumiInsts.js` | *More…*: the AUMI instrument catalog (WebAUMIInsts port): parsing, sorts, search, loaded check |
 | | `src/formats/archive.js` | `.aumiinst` containers: tar.gz (`tar -czf`), zip (Finder Compress), tar |
 | | `src/formats/instrumentFile.js` | Instrument files (`*.aumiinst.json`), AUMI/Web manifests, folder index |
 | | `src/formats/aumiInst.js` | `.aumiinst` archives; AUMI file naming rules (`NAME_60.mp3`, melodic needs no gaps, loops when there are more than 3 files); `instrumentslist.plist` migration |
@@ -111,7 +138,7 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 | | `src/formats/exs.js` | EXS24 — **experimental**, offsets from community reverse engineering |
 | Model | `src/model/instrument.js` | Internal instrument format (sample pool + metadata; samples referenced by `src`, not embedded) |
 | | `src/model/soundOrder.js` | Instrument + setup → slots (port of `configAsSampler/Proximity/Relative/MIDI`) |
-| | `src/model/layout.js` | Layout macros that output quads: vertical, horizontal, grid (AUMI center-out order), circle, ring segments, semicircle, spiral; span fitting; hit-testing |
+| | `src/model/layout.js` | Layout macros that output polygons: vertical, horizontal, grid (AUMI center-out order), circle (ring segments), semicircle (arch segments); span fitting; hit-testing |
 | | `src/model/scales.js`, `metadata.js`, `legacyEnums.js` | AUMI scales, the Metadata object (i18n), legacy enum ↔ string ids |
 | Audio | `src/audio/sampleCache.js` | Lazy loading: on-screen sounds first, the rest in the background; duplicate requests share one load; LRU memory budget; on-screen sounds kept loaded; Cache Storage on disk |
 | | `src/audio/engine.js` | Web Audio: velocity layers, round robin, pitch from root note, poly/mono/splice, cutoff, envelopes, loops whose volume follows distance, Web MIDI out; scheduled notes carry their own velocity and length |
@@ -122,14 +149,18 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 | | `src/ui/widgets.js` | iOS-style segmented controls, sliders, switches and selects, labelled from the registry |
 | | `src/ui/colorPicker.js` | AUMI's color picker (PickAFewColorsView port) and color helpers |
 | | `src/ui/searchList.js` | Search + sort + filter list with keyboard navigation |
-| | `src/storage/db.js` | IndexedDB: imported instruments, sample blobs, setups |
+| | `src/storage/db.js` | IndexedDB: imported and downloaded instruments, sample blobs, setups |
+| Tools | `tools/serve.mjs` | Development server: no caching, and the `/aumiinst-proxy` relay (aumiapp.com and jhhl.net only) |
 
 ## Known gaps
 
 - The Setup tab's Reports, Listen for Setups and Send Setup (networking) are not there yet.
 - Setups find instruments by name; AUMI 1.0/1.1 setups that use a numeric index map to this list's order, which may differ.
 - `Solfeggio/` was in AUMI's `Sounds/` but not in `instrumentslist.plist`; the index tool generated a melodic instrument file for it.
-- Downloading an instrument from a setup's `originURL` isn't wired up yet.
+- *More…* needs the download relay (`npm run serve`) unless the instrument site sends CORS headers.
+- AIMetadata `notes` (remapping files to notes and names) is not read yet.
+- The earlier ports (timing, chords, layouts, trackers) followed the 2021 `master` of AUMI iOS; the
+  current code is on its `develop` branch (2.2.3, 2024), which this round started from.
 - The EXS reader has only been tested against a synthetic file, not a real Logic instrument.
 - Trackers run on the main thread; they are DOM-free so they can move into a Worker (*WebWorker structure*). The motion tracker takes about 1 ms per frame with 50 spots and 5 ms with 400.
 - AUMI's 12 color-set preset buttons and the "Color Box" color-reduction view are not there yet.

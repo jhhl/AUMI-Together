@@ -3,7 +3,13 @@
 // Legacy AUMI iOS (Setup.m, versions 1.0 – 1.5) stores an NSDictionary as a plist:
 //   { version, userName|user_name, institution, program, administrator,
 //     instrumentName | instrument(index), instrumentDIT, originURL, assignment[],
-//     environment: { version:"1.0", ...Environment.m pickleDict } }
+//     environment: { version:"1.0"|"1.1", ...Environment.m pickleDict } }
+// Environment 1.1 (AUMI iOS 2.2) replaced cameraFrontBack with cameraWhich (a camera's name),
+// cameraRotation (0 = 0°, 1 = 180°) and cameraMirror (0 = on, 1 = off), and added smooth and
+// boxFraction. AUMI iOS ignores an environment whose version it doesn't know (it uses defaults).
+//
+// AUMI Together's own setups are JSON, { type:"aumi.setup", environmentVersion:"2.0", ... }:
+// ENVIRONMENT_VERSION 2.0, because they are very different from AUMI iOS environments.
 // AUMI Together setups are JSON (wiki: "Setup object"). Both are normalized to the
 // same Setup structure by parseSetup().
 
@@ -11,12 +17,18 @@ import { chordFromLegacy, chordToLegacy, ARP_ORDERS, ARP_DIVISIONS, TIMING_STYLE
 import { parsePlist, plistKind, writeXmlPlist } from './plist.js';
 import { toText } from './bytes.js';
 import { makeMetadata } from '../model/metadata.js';
+import { LAYOUT_MACROS, RETIRED_LAYOUTS } from '../model/layout.js';
 import {
   LAYOUTS, POLYPHONY, TRACKERS, ACTIONS, CHORDS, DITS, enumValue, enumIndex,
 } from '../model/legacyEnums.js';
 
 export const SETUP_TYPE = 'aumi.setup';
 export const SETUP_FORMAT_VERSION = 1;
+/** AUMI Together's environment version (AUMI iOS is at 1.1). */
+export const ENVIRONMENT_VERSION = '2.0';
+/** Environment versions of AUMI iOS that can be read, and the one written for it. */
+export const IOS_ENVIRONMENT_VERSIONS = ['1.0', '1.1'];
+const IOS_ENVIRONMENT_VERSION = '1.1';
 const LEGACY_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'];
 
 /** Environments.m -defaultEnvironmentsDict, used to fill gaps in old files. */
@@ -87,20 +99,21 @@ export function defaultSetup() {
  * what AUMI iOS didn't have: a plain camera picture and no arpeggio or held patterns.
  */
 export const SAFE_DEFAULTS = Object.freeze({
-  camera: { facing: 'user', deviceId: '', preset: 1, zoom: 1, rotate: 0, mirror: true, brightness: 1, contrast: 1, multiplier: 1, hideVideo: false },
+  camera: { facing: 'user', deviceId: '', label: '', preset: 1, zoom: 1, rotate: 0, mirror: true, brightness: 1, contrast: 1, multiplier: 1, hideVideo: false },
   timing: { chordNotes: [], arp: { on: false, division: 4, order: 'up' }, whole: false },
 });
 
 const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
 /**
- * Keep camera, timing and arpeggio settings in their safe ranges (the ranges of the controls),
+ * Keep camera, timing, arpeggio and layout settings in their safe ranges (the ranges of the controls),
  * so a hand-edited or damaged setup can't leave the picture black or the tempo absurd.
  */
 export function makeSafe(setup) {
   const c = (setup.camera ??= {}); const d = SAFE_DEFAULTS.camera;
   c.facing = c.facing === 'environment' ? 'environment' : 'user';
   c.deviceId = typeof c.deviceId === 'string' ? c.deviceId : '';
+  c.label = typeof c.label === 'string' ? c.label : '';
   c.preset = Math.round(clamp(c.preset, 0, 3, d.preset));
   c.zoom = clamp(c.zoom, 1, 4, d.zoom);
   c.rotate = [0, 90, 180, 270].includes(Number(c.rotate)) ? Number(c.rotate) : 0;
@@ -125,6 +138,11 @@ export function makeSafe(setup) {
     order: ARP_ORDERS.some((o) => o.id === a.order) ? a.order : 'up',
   };
   t.whole = Boolean(t.whole);
+
+  // layouts that are no longer offered (ring, spiral) open as their replacement
+  const l = (setup.layout ??= {});
+  l.macro = RETIRED_LAYOUTS[l.macro] ?? l.macro;
+  if (!LAYOUT_MACROS.some((m) => m.id === l.macro)) l.macro = 'vertical';
   return setup;
 }
 
@@ -138,7 +156,17 @@ export function parseSetup(input, { fileName = '' } = {}) {
   const kind = plistKind(input);
   if (kind === 'json') {
     const obj = JSON.parse(toText(input));
-    if (obj.type === SETUP_TYPE) return { setup: normalizeSetup(obj), format: 'json', warnings: [] };
+    if (obj.type === SETUP_TYPE) {
+      const warnings = [];
+      const v = obj.environmentVersion;
+      // setups saved before versions were recorded are early AUMI Together 2.0 setups
+      if (v !== undefined && Number.parseInt(v, 10) !== Number.parseInt(ENVIRONMENT_VERSION, 10)) {
+        warnings.push(`Setup environment version ${v} is not ${ENVIRONMENT_VERSION}; reading what is known.`);
+      }
+      const setup = normalizeSetup(obj);
+      setup.environmentVersion = ENVIRONMENT_VERSION;
+      return { setup, format: 'json', warnings };
+    }
     // a legacy dictionary that someone converted to JSON
     return { ...legacyToSetup(obj, fileName), format: 'json-legacy' };
   }
@@ -148,6 +176,14 @@ export function parseSetup(input, { fileName = '' } = {}) {
   }
   throw new Error('Not an AUMI setup file (expected plist or JSON)');
 }
+
+/** Environment 1.0: cameraFrontBack; 1.1: a camera name (front unless it says back/rear). */
+function cameraFacing(E, env11) {
+  if (!env11) return num(E.cameraFrontBack, 0) === 0 ? 'user' : 'environment';
+  return /back|rear/i.test(String(E.cameraWhich ?? '')) ? 'environment' : 'user';
+}
+
+const round4 = (v) => Math.round(v * 1e4) / 1e4;
 
 function num(v, d) { const n = typeof v === 'boolean' ? Number(v) : Number(v); return Number.isFinite(n) ? n : d; }
 function bool(v, d = false) { return v === undefined || v === null ? d : Boolean(num(v, 0)); }
@@ -160,9 +196,15 @@ export function legacyToSetup(dict, fileName = '') {
   const version = String(dict.version ?? '');
   if (!LEGACY_VERSIONS.includes(version)) warnings.push(`Unknown legacy setup version "${version}"; reading anyway.`);
 
-  const envIn = dict.environment && typeof dict.environment === 'object' ? dict.environment : {};
+  let envIn = dict.environment && typeof dict.environment === 'object' ? dict.environment : {};
+  const envVersion = String(envIn.version ?? '1.0');
   if (!dict.environment) warnings.push('No environment dictionary; using AUMI defaults.');
-  else if (envIn.version !== undefined && envIn.version !== '1.0') warnings.push(`Unknown environment version "${envIn.version}".`);
+  else if (!IOS_ENVIRONMENT_VERSIONS.includes(envVersion)) {
+    // as AUMI iOS does (Environments -setCurrentWithPickleDict:), an unknown environment gets the defaults
+    warnings.push(`Unknown environment version "${envVersion}"; using AUMI defaults for the environment.`);
+    envIn = {};
+  }
+  const env11 = envVersion === '1.1' && dict.environment && IOS_ENVIRONMENT_VERSIONS.includes(envVersion);
   const E = { ...LEGACY_ENV_DEFAULTS, ...envIn };
   if (num(E.midiOffDelay, 0) === 0) E.midiOffDelay = 0.2; // Environment.m does this too
 
@@ -181,6 +223,7 @@ export function legacyToSetup(dict, fileName = '') {
   const setup = {
     type: SETUP_TYPE,
     formatVersion: SETUP_FORMAT_VERSION,
+    environmentVersion: ENVIRONMENT_VERSION,
     metadata: makeMetadata({
       name: userName || baseName || str(E.name, 'Setup'),
       icon: '⚙️',
@@ -211,7 +254,8 @@ export function legacyToSetup(dict, fileName = '') {
       reverse: bool(E.layoutReverse),
       lock: bool(E.layoutLock),
       span: { w: num(E.targetSpanWidth, 0.95), h: num(E.targetSpanHeight, 0.4) },
-      gap: 0.05, // space between sound areas (AUMI iOS: fixed, bars are 95% wide)
+      // space between sound areas; AUMI 1.1 boxFraction scales the 95%-wide bars
+      gap: env11 && E.boxFraction ? round4(Math.min(0.9, Math.max(0, 1 - 0.95 * Math.min(1, Math.max(0.1, num(E.boxFraction, 1)))))) : 0.05,
       showNames: bool(E.showNames),
     },
     tracker: {
@@ -223,19 +267,21 @@ export function legacyToSetup(dict, fileName = '') {
         colorCodes,
         colorDebug: bool(E.colorDebug),
         showFeatures: bool(E.showFeatures),
-        smoothing: 0.3, // new: how gently the motion tracker's cursor follows motion (0 = not at all)
+        // how gently the motion tracker's cursor follows motion (0 = not at all); AUMI 1.1 "smooth"
+        smoothing: env11 && E.smooth !== undefined ? Math.min(0.95, Math.max(0, num(E.smooth, 0))) : 0.3,
         colorRange: 4, // new: how close a color must be to a tracked color (1–8)
       },
     },
     camera: {
-      facing: num(E.cameraFrontBack, 0) === 0 ? 'user' : 'environment',
+      facing: cameraFacing(E, env11),
       deviceId: '', // new: a specific camera, when there are more than front and back
+      label: env11 && typeof E.cameraWhich === 'string' && !/^(default|front|back|rear) camera$/i.test(E.cameraWhich.trim()) ? E.cameraWhich : '', // AUMI 1.1 camera name, if specific
       preset: num(E.cameraPreset, 1),
       zoom: num(E.zoom, 1),
       multiplier: num(E.multiplier, 1),
       hideVideo: bool(E.hideVideo),
-      rotate: 0, // new: 0, 90, 180, 270
-      mirror: num(E.cameraFrontBack, 0) === 0, // AUMI mirrors the front camera only
+      rotate: env11 && num(E.cameraRotation, 0) === 1 ? 180 : 0, // 0, 90, 180, 270 (AUMI 1.1: 0 or 180)
+      mirror: env11 ? num(E.cameraMirror, 0) === 0 : num(E.cameraFrontBack, 0) === 0, // 1.0: front camera only
       brightness: 1, // new
       contrast: 1, // new
     },
@@ -300,7 +346,7 @@ export function writeSetupJSON(setup) {
 export function setupToLegacyDict(setup) {
   const s = normalizeSetup(setup);
   const env = {
-    version: '1.0',
+    version: IOS_ENVIRONMENT_VERSION,
     name: `${s.metadata.name} Env`,
     volume: s.sound.volume,
     multiplier: s.camera.multiplier,
@@ -316,6 +362,7 @@ export function setupToLegacyDict(setup) {
     scaleName: s.scale.name,
     maxNumberOfNotes: s.scale.maxNotes,
     instrumentLayout: Math.max(0, LAYOUTS.indexOf(s.layout.macro)),
+    boxFraction: round4(Math.min(1, Math.max(0.1, (1 - (s.layout.gap ?? 0.05)) / 0.95))),
     layoutLock: s.layout.lock,
     layoutReverse: s.layout.reverse,
     targetSpanWidth: s.layout.span.w,
@@ -343,7 +390,11 @@ export function setupToLegacyDict(setup) {
     recordMovementLog: false,
     trackerType: Math.max(0, TRACKERS.indexOf(s.tracker.type)),
     hideVideo: s.camera.hideVideo,
-    cameraFrontBack: s.camera.facing === 'user' ? 0 : 1,
+    cameraFrontBack: s.camera.facing === 'user' ? 0 : 1, // for AUMI iOS before 2.2 (environment 1.0)
+    cameraWhich: s.camera.label || (s.camera.facing === 'environment' ? 'Back Camera' : 'Front Camera'), // iOS camera names
+    cameraRotation: s.camera.rotate === 180 ? 1 : 0, // AUMI iOS rotates 0° or 180° only
+    cameraMirror: s.camera.mirror ? 0 : 1,
+    smooth: s.tracker.params.smoothing ?? 0,
     cameraPreset: s.camera.preset,
     actionType: enumIndex(ACTIONS, s.timing.action),
     quantBPM: s.timing.bpm,

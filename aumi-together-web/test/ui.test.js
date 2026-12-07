@@ -31,7 +31,6 @@ test('layout spacing (gap) widens or closes the space between sound areas', () =
   assert.equal(width(0), 0.25);
   assert.ok(Math.abs(width(0.05) - 0.25 * 0.95) < 1e-9); // AUMI iOS default
   assert.ok(width(0.5) < width(0.05));
-  const box = (gap) => quadInfo(layoutQuads(8, { macro: 'circle', gap })[0]).bbox.w;
-  assert.ok(box(0.4) < box(0.05));
-  assert.equal(box(0), box(0.05)); // circles never grow past AUMI's size
+  const seg = (gap) => quadInfo(layoutQuads(8, { macro: 'circle', gap })[0]).bbox.w; // ring segments
+  assert.ok(seg(0.4) < seg(0.05) && seg(0.05) < seg(0));
 });

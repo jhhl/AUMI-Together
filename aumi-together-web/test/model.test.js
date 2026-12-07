@@ -185,3 +185,19 @@ test('search/sort lists: all terms must match, sort and reverse', () => {
   assert.deepEqual(querySortItems(items, { query: 'cat loop', searchFields }).map((i) => i.n), ['Cat Loops']);
   assert.deepEqual(querySortItems(items, { searchFields, sort: { ...byName, desc: true } }).map((i) => i.n), ['Piano', 'Cats', 'Cat Loops']);
 });
+
+test('circle and semicircle areas are ring segments with curved edges; retired layouts open as circle', async () => {
+  const { normalizeSetup } = await import('../src/formats/aumiSetup.js');
+  const ring = layoutQuads(4, { macro: 'circle' });
+  assert.ok(ring[0].length > 8, 'more corners than a box');
+  assert.ok(!pointInQuad(0.5, 0.5, ring[0]), 'the middle of the ring is empty');
+  assert.ok(pointInQuad(0.5, 0.1, ring[0]), 'the first segment is at the top');
+  assert.ok(pointInQuad(0.9, 0.5, ring[1]), 'then clockwise');
+  assert.ok(pointInQuad(0.1, 0.5, layoutQuads(4, { macro: 'circle', reverse: true })[1]), 'reversed: counterclockwise');
+  const arch = layoutQuads(3, { macro: 'semicircle' });
+  assert.ok(pointInQuad(0.1, 0.8, arch[0]) && pointInQuad(0.5, 0.15, arch[1]) && pointInQuad(0.9, 0.8, arch[2]), 'left, top, right');
+  assert.ok(pointInQuad(0.5, 0.05, layoutQuads(1, { macro: 'circle' })[0]), 'one sound: the whole ring');
+  assert.ok(!LAYOUT_MACROS.some((m) => m.id === 'spiral' || m.id === 'ring'));
+  assert.equal(normalizeSetup({ layout: { macro: 'spiral' } }).layout.macro, 'circle');
+  assert.equal(normalizeSetup({ layout: { macro: 'ring' } }).layout.macro, 'circle');
+});

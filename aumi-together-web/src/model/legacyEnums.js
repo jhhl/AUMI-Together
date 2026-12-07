@@ -2,7 +2,7 @@
 // The arrays are indexed by the legacy integer value stored in .aumi files.
 
 // Environment.h  InstrumentLayout
-export const LAYOUTS = ['vertical', 'horizontal', 'grid', 'circle'];
+export const LAYOUTS = ['vertical', 'horizontal', 'grid', 'circle', 'semicircle']; // AUMI iOS IL_VERTICAL … IL_SEMI
 // Environment.h  PolyphonyType
 export const POLYPHONY = ['poly', 'mono', 'splice', 'whole']; // whole: new (AUMI iOS has the first three)
 // Trackers.h  TrackerType

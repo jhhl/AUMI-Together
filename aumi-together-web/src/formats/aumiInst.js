@@ -176,7 +176,7 @@ export async function readAumiInst(bytes, { fileName = 'instrument.aumiinst', or
   const base = stripExt(basename(fileName));
   const audio = entries.filter((e) => !isJunkPath(e.path) && isAudioPath(e.path));
   if (!audio.length) warnings.push('Archive contains no audio files.');
-  const skipped = entries.filter((e) => !isJunkPath(e.path) && !isAudioPath(e.path) && !isInstrumentFile(e.path));
+  const skipped = entries.filter((e) => !isJunkPath(e.path) && !isAudioPath(e.path) && !isInstrumentFile(e.path) && !/(^|\/)metadata\.json$/i.test(e.path));
   if (skipped.length) warnings.push(`Ignored ${skipped.length} non-audio file(s).`);
 
   const keyFor = (p) => `aumiinst:${base}/${p}`;
@@ -206,9 +206,45 @@ export async function readAumiInst(bytes, { fileName = 'instrument.aumiinst', or
   // so a root file "Frogs_60.mp3" already carries its name; a root "boing.mp3" would become
   // "My Instrument" there — we prefer the archive name).
   const paths = audio.map((e) => (e.path.includes('/') || e.path.includes('_') ? e.path : `${base}/${e.path}`));
-  const instruments = harvestUserInstruments(paths, {
+  let instruments = harvestUserInstruments(paths, {
     srcFor: (p) => ({ blob: keyFor(p) }), originURL, idPrefix: `aumiinst:${base}`,
   });
+  // AUMI's AIMetadata: an instrument folder's metadata.json names and describes it
+  const metas = new Map();
+  for (const e of entries.filter((x) => !isJunkPath(x.path) && /(^|\/)metadata\.json$/i.test(x.path))) {
+    const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/')).split('/').pop() : base;
+    try { metas.set(dir, JSON.parse(new TextDecoder().decode(e.data))); } catch { warnings.push(`${e.path}: not readable JSON; ignored.`); }
+  }
+  if (metas.size) instruments = applyAIMetadata(instruments, metas);
   const files = audio.map((e, i) => ({ key: keyFor(paths[i]), path: paths[i], data: e.data }));
   return { instruments, files, warnings };
+}
+
+const AIM_TYPES = { melodic: 'melodic', perc: 'perc', loop: 'loop' };
+
+/**
+ * Apply AUMI iOS AIMetadata (metadata.json in an instrument folder):
+ *   uiname / uiname-sp, desc / desc-sp, icon, author, tags, source (the canonical URL), and
+ *   types (which of melodic, perc, loop, rel to make). "notes" remapping is not supported yet.
+ * @param {object[]} instruments from harvestUserInstruments (id ends in :melodic, :perc or :loop)
+ * @param {Map<string, object>} metas folder name -> metadata.json
+ */
+export function applyAIMetadata(instruments, metas) {
+  return instruments.filter((inst) => {
+    const m = metas.get(inst.metadata?.name);
+    if (!m) return true;
+    const kind = inst.id.split(':').pop();
+    if (Array.isArray(m.types) && AIM_TYPES[kind] && !m.types.includes(kind)) return false;
+    const md = inst.metadata;
+    const descDefault = typeof md.description === 'string' ? md.description : md.description?.default;
+    if (m.uiname) { md.name = m.uiname; md.uinames = { ...(md.uinames ?? {}), default: m.uiname }; }
+    if (m['uiname-sp']) md.uinames = { ...(md.uinames ?? { default: md.name }), es: m['uiname-sp'] };
+    if (m.desc || m['desc-sp']) md.description = { default: m.desc ?? descDefault ?? '', ...(m['desc-sp'] ? { es: m['desc-sp'] } : {}) };
+    if (m.icon) md.icon = m.icon;
+    if (m.author) md.author = m.author;
+    if (Array.isArray(m.tags)) md.tags = [...new Set([...(md.tags ?? []), ...m.tags])];
+    if (m.source) { md.source = m.source; if (inst.source) inst.source.url = m.source; }
+    if (Array.isArray(m.types) && !m.types.includes('rel')) inst.noRelative = true;
+    return true;
+  });
 }
