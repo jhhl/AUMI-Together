@@ -289,7 +289,19 @@ export class NoteScheduler {
     this.timer = interval ? setInterval(() => this.tick(), interval) : null;
   }
 
-  setTiming(t) { this.timing = { ...this.timing, ...t, arp: { ...this.timing.arp, ...(t.arp ?? {}) } }; }
+  /** New timing settings. A new timing style clears the waiting notes and ends the pattern that
+   *  was playing (it counts as complete), as SILENCE does. */
+  setTiming(t) {
+    const restyled = t.action !== undefined && t.action !== this.timing.action;
+    this.timing = { ...this.timing, ...t, arp: { ...this.timing.arp, ...(t.arp ?? {}) } };
+    if (restyled) this.#endGesture();
+  }
+
+  /** Forget the waiting notes and the pattern playing (sounds already playing carry on). */
+  #endGesture() {
+    this.queue = []; this.held = null; this.pending = null;
+    this.pattern = null; this.patternEnd = -Infinity;
+  }
   /** count: number of sound boxes; reverse: layout reversed; chromatic: Chromatic or Tone Row scale;
    *  polyphony: poly/mono/splice */
   setEnv(e) { Object.assign(this.env, e); }
@@ -450,8 +462,8 @@ export class NoteScheduler {
    * memory: also empty the Memory loop (AUMI clearMemory, done by SILENCE).
    */
   clear({ memory = false } = {}) {
-    this.queue = []; this.held = null; this.sounding.clear(); this.patternEnd = -Infinity;
-    this.pattern = null; this.pending = null;
+    this.#endGesture();
+    this.sounding.clear();
     this.baseTime = this.now();
     if (memory) this.memory = newMemory();
   }

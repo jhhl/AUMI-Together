@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planEvent, NoteScheduler, chordFromLegacy, chordToLegacy, arpOrder, chordOffsets } from '../src/audio/scheduler.js';
+import { planEvent, NoteScheduler, chordFromLegacy, chordToLegacy, arpOrder, chordOffsets, ECHOS_INFINITE } from '../src/audio/scheduler.js';
 import { parseSetup, setupToLegacyDict, defaultSetup } from '../src/formats/aumiSetup.js';
 
 const T = (o) => ({ action: 'now', bpm: 120, spb: 1, echos: 1, chordNotes: [], arp: { on: false, division: 4, order: 'up' }, ...o });
@@ -173,11 +173,32 @@ test('queue: a new event replaces everything queued from its time on (AUMI enrol
   q.baseTime = 0;
   q.setEnv({ count: 30 });
   q.setTiming({ action: 'echo', echos: 6 });
-  q.submit({ index: 3, vel: 1 });
-  q.setTiming({ action: 'last' });
+  q.submit({ index: 3, vel: 1 }); // 3 now, echoes at 10.5 … 12.5
   now = 10.6;
-  q.submit({ index: 7, vel: 1 }); // lands on 11.0: the echoes at 11.0 … 13.0 are gone
-  assert.deepEqual(q.queue.map((a) => [a.time, a.index]), [[11, 7]]);
+  q.tick();
+  q.submit({ index: 7, vel: 1 }); // 7 now (10.6) and its echoes from 11.0: 3's echoes from 11.0 on are gone
+  assert.deepEqual(q.queue.filter((a) => a.index === 3).map((a) => a.time), []);
+  assert.ok(q.queue.every((a) => a.index === 7));
+});
+
+test('a new timing style clears the waiting notes and ends the pattern, as SILENCE does', () => {
+  let now = 0; const played = [];
+  const q = new NoteScheduler({ play: (a) => played.push(a.index), now: () => now, interval: 0 });
+  q.baseTime = 0; q.setEnv({ count: 30 });
+  const run = (until) => { for (; now < until; now += 0.004) q.tick(); };
+  q.setTiming({ action: 'birthday', echos: ECHOS_INFINITE });
+  q.submit({ index: 10, vel: 1 });
+  run(50); // it starts at 36 s (the next multiple of its length)
+  assert.ok(played.length > 5 && q.pattern && q.queue.length);
+  q.setTiming({ action: 'bach' }); // the same notes would carry on in the new style before
+  assert.equal(q.pattern, null);
+  assert.deepEqual(q.queue, []);
+  const n = played.length; run(now + 40);
+  assert.equal(played.length, n, 'nothing more plays until a new note');
+  // other timing changes (BPM, echoes) don't
+  q.submit({ index: 10, vel: 1 }); run(now + 1);
+  q.setTiming({ action: 'bach', bpm: 100, echos: 3 });
+  assert.ok(q.pattern);
 });
 
 test('Memory: a running loop; a note goes into the place for the nearest beat; SILENCE empties it', () => {
