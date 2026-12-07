@@ -186,3 +186,8 @@ body.gui-hidden .view { bottom: 0; }
 
 /* Looks button: drawn padlock (locked: closed and solid; unlocked: shackle open, hollow) */
 .lock-icon svg { vertical-align: -0.18em; }
+
+/* Instruments button: the instrument playing now, under the title */
+#playbuttons .ctl.has-sub { flex-direction: column; gap: 1px; }
+#playbuttons .ctl-sub { display: block; max-width: 100%; font-size: .68rem; font-weight: 600; color: #1d3b8f;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

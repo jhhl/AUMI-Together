@@ -979,6 +979,19 @@ function updatePlayButtons() {
   playButtons.sounds.hidden = !inst || inst.scalable || inst.kind === 'midi';
   syncSilenceLabel();
   syncLooksLabel();
+  syncInstrumentsLabel();
+}
+
+/** The Instruments button names the instrument playing now, under its title. */
+function syncInstrumentsLabel() {
+  const b = playButtons.instruments;
+  if (!b) return;
+  let sub = b.querySelector('.ctl-sub');
+  if (!sub) { sub = el('span', { className: 'ctl-sub' }); b.append(sub); b.classList.add('has-sub'); }
+  const name = state.inst ? localized(state.inst.metadata.uinames) || state.inst.metadata.name : '';
+  sub.textContent = name;
+  sub.title = name;
+  if (name) b.setAttribute('aria-description', `Now: ${name}`); else b.removeAttribute('aria-description');
 }
 
 // The big red SILENCE button is a toggle, as in AUMI iOS: a tap silences everything, clears
