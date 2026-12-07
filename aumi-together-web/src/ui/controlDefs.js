@@ -52,6 +52,8 @@ export const CONTROL_DEFS = [
   { id: 'looks.video', group: 'Looks', title: 'Video', alt: 'Show the camera image behind the sound areas', help: 'Off shows the background color instead of the camera image. The camera keeps tracking either way.' },
 
   // ---- Instruments
+  { id: 'inst.source', group: 'Instruments', title: 'Play', alt: 'Sounds or MIDI',
+    help: 'Sounds: choose an instrument from the list below; its sounds play here. MIDI: play MIDI notes on MIDI devices and apps instead (the settings for MIDI appear in place of the list). Going back to Sounds brings back the instrument you had.' },
   { id: 'inst.list', group: 'Instruments', icon: '🎹', title: 'Instruments', alt: 'Choose the instrument to play',
     help: 'Built-in AUMI instruments and anything you imported, with their AUMI icons. Search by name, tag or type; sort by AUMI order, name, type or number of sounds. The buttons above the list show only those types: AUMI instruments on the first row, your own (user melodic, user percussive, user loop, user relative) on the second. Only one can be pressed at a time; press it again to list every instrument. ♫ melodic, 🥁 percussive, 🔁 loops, 😀 your own instruments.' },
   { id: 'sound.volume', group: 'Instruments', title: 'Volume', alt: 'Overall volume', help: 'Master volume, 0 to 200%.' },

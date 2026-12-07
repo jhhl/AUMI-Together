@@ -49,7 +49,7 @@ The interface is screen based, not menu based, following the iOS app:
   is no separate name prompt. *New* starts from AUMI's defaults; *Save* saves under the Name in
   this browser (it reads *Update* when that is the saved setup in use, and asks before replacing a
   different one); *Rename* gives the saved setup in use the name typed; *Delete* removes it after
-  asking. Choosing a setup in the list opens it. *Load Setup*, *Download* (.aumi JSON) and
+  asking. What each did shows under the buttons. Choosing a setup in the list opens it. *Load Setup*, *Download* (.aumi JSON) and
   *Save for AUMI iOS* work with files. (`src/storage/setupLibrary.js`)
 - **Play AUMI:** the sound areas over the camera image, with AUMI's button column on the left:
   *Looks*, *Instruments*, *Sound Order* (only for instruments whose sounds can be reordered),
@@ -92,8 +92,10 @@ The interface is screen based, not menu based, following the iOS app:
   (♪… *Monophonic whole* is new: a sound is never cut off; new notes wait until it has finished,
   then the last sound box chosen plays),
   velocity range, MIDI, import and delete, and **More…**.
-- **MIDI** (MIDIConfigViewController, on the Instruments screen): the built-in **MIDI** instrument
-  (AUMI's, order 400) plays MIDI notes on a scale through Web MIDI (Chrome, Edge; not Safari,
+- **MIDI** (MIDIConfigViewController, on the Instruments screen): **Play: Sounds / MIDI** at the
+  top. MIDI hides the instrument list (and cutoff, import and the cache) and shows the MIDI
+  settings; Sounds brings back the instrument you had. The built-in **MIDI** instrument
+  (AUMI's, order 400; not in the list) plays MIDI notes on a scale through Web MIDI (Chrome, Edge; not Safari,
   where it plays a simple tone). As in AUMI iOS it sends note on/off (the note off the **Off
   Delay** after the cursor leaves; mono ends the other notes), CC 1 from where the cursor is
   (up in vertical layouts, right in horizontal ones) when Speed = loudness is on, at most 30 a

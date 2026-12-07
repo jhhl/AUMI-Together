@@ -99,12 +99,18 @@ const state = {
   lastFrame: null,
 };
 const allInstruments = () => [...state.builtins, ...state.imported];
+// The instrument list: everything but the MIDI instrument, which has its own choice (Sounds / MIDI)
+const listInstruments = () => allInstruments().filter((i) => i.kind !== 'midi');
+let lastSoundEntry = null; // the sound instrument to go back to from MIDI
 
 function status(msg, ms = 5000) {
-  const s = $('#status');
-  s.textContent = msg;
+  // the play screen's status line; on the Setup tab (which covers it) the message shows there too
+  const lines = [$('#status')];
+  if (setupNote && !$('#view-setup').hidden) lines.push(setupNote);
+  for (const s of [$('#status'), setupNote]) if (s) s.textContent = '';
+  for (const s of lines) s.textContent = msg;
   clearTimeout(status.t);
-  if (ms) status.t = setTimeout(() => { s.textContent = ''; }, ms);
+  if (ms) status.t = setTimeout(() => { for (const s of lines) s.textContent = ''; }, ms);
 }
 
 // ---------------------------------------------------------------- instruments
@@ -167,6 +173,7 @@ async function selectInstrument(entry, { keepAssignment = false } = {}) {
   if (ticket !== selecting) return; // a newer choice won
   state.inst = inst;
   state.entry = entry;
+  if (inst.kind !== 'midi') lastSoundEntry = entry;
   state.setup.instrument.name = inst.metadata.name;
   state.setup.instrument.dit = inst.dit;
   if (!keepAssignment) state.setup.instrument.assignment = [];
@@ -298,7 +305,7 @@ async function installFromURL(originURL, { name = '' } = {}) {
   if (!r.instruments.length) throw new Error(r.warnings.join(' ') || 'no instruments in the archive');
   await saveImport(r);
   state.imported = (await instrumentsStore.values()).map(importedEntry).sort(byOrderThenName);
-  instList.setItems(allInstruments());
+  instList.setItems(listInstruments());
   requestPersistence();
   const ids = new Set(r.instruments.map((i) => i.id));
   const added = state.imported.filter((e) => ids.has(e.id));
@@ -374,7 +381,7 @@ async function importFiles(fileList) {
   let count = 0;
   for (const r of results) { await saveImport(r); count += r.instruments.length; }
   state.imported = (await instrumentsStore.values()).map(importedEntry).sort(byOrderThenName);
-  instList.setItems(allInstruments());
+  instList.setItems(listInstruments());
   const first = results[0]?.instruments[0];
   if (first) selectInstrument(state.imported.find((i) => i.id === first.id));
   status([`Imported ${count} instrument(s).`, ...log].join('\n'), log.length ? 15000 : 5000);
@@ -389,7 +396,7 @@ async function deleteInstrument(entry) {
   for (const k of inst.pool.map((p) => p.src?.blob).filter(Boolean)) if (!stillUsed.has(k)) await blobStore.delete(k);
   await instrumentsStore.delete(inst.id);
   state.imported = state.imported.filter((i) => i.id !== inst.id && i.id !== `${inst.id}~rel`);
-  instList.setItems(allInstruments());
+  instList.setItems(listInstruments());
   if (state.inst?.id === inst.id || state.inst?.id === `${inst.id}~rel`) selectInstrument(state.builtins[0]);
 }
 
@@ -1247,7 +1254,7 @@ function initInstrumentList() {
     ],
     // toggle chips (none pressed = every instrument): AUMI's types on one row, your own on the next.
     // AUMI's own ⇔ instruments are the Relative tracker now; imported user-relative ones remain.
-    filters: DITS.filter((d) => d !== 'relative').map((d) => ({
+    filters: DITS.filter((d) => d !== 'relative' && d !== 'midi').map((d) => ({
       id: d,
       row: d.startsWith('user-') ? 'your instruments' : 'AUMI instruments',
       title: d === 'midi' ? 'MIDI' : `${DIT_ICONS[DITS.indexOf(d)]} ${d.replace('user-', 'user ')}`,
@@ -1261,7 +1268,7 @@ function initInstrumentList() {
       el('span', { className: 'meta', textContent: `${i.count}` })),
     onSelect: (i) => selectInstrument(i),
   });
-  instList.setItems(allInstruments());
+  instList.setItems(listInstruments());
   cacheInfo = el('div', { className: 'log' });
   const update = () => { const s = cache.summary(); cacheInfo.textContent = `💾 ${s.entries} sounds in memory (${s.mb} MB) · ${s.loading} loading · ${s.queued} queued · ${s.hits} hits / ${s.misses} loads`; };
   cache.onChange(() => { clearTimeout(update.t); update.t = setTimeout(update, 100); });
@@ -1295,15 +1302,38 @@ function buildInstruments(body) {
   const syncScale = () => { scale.input.disabled = !state.inst?.scalable; base.input.disabled = !state.inst?.scalable; };
   syncScale();
 
+  // Sounds (the instrument list) or MIDI (the one MIDI instrument: no list, no sounds to load)
+  const isMidi = () => state.inst?.kind === 'midi';
+  const source = segmented(controls, 'inst.source', [
+    { value: 'sounds', label: '🎹 Sounds', alt: 'Play an instrument\'s sounds' },
+    { value: 'midi', label: '🎛 MIDI', alt: 'Play MIDI notes on MIDI devices and apps' },
+  ], isMidi() ? 'midi' : 'sounds', (v) => {
+    if ((v === 'midi') === isMidi()) return;
+    const entry = v === 'midi' ? allInstruments().find((i) => i.kind === 'midi')
+      : lastSoundEntry ?? listInstruments().find((i) => i.metadata.name === 'Piano') ?? listInstruments()[0];
+    if (entry) selectInstrument(entry);
+  });
+  const instRow = el('div', { className: 'row' }, controls.button('inst.more', () => openScreen('more')),
+    controls.button('inst.import', () => importInput.click()),
+    controls.button('inst.importFolder', () => folderInput.click()), del);
+  const cutoff = slider(controls, 'timing.cutoff', { min: 0, max: 3, step: 0.05, value: s.timing.cutoffTime, fmt: (v) => (v ? `${v.toFixed(2)}s` : 'off'), onInput: (v) => { s.timing.cutoffTime = v; opts(); } });
+  const cacheRow = el('div', { className: 'row' }, controls.button('cache.clear', async () => { await clearDiskCache(); status('Disk cache cleared.'); }));
+  const midiOnly = midiFields();
+  const soundsOnly = [listField, instRow, cutoff, cacheInfo, cacheRow];
+  const syncSource = () => {
+    const m = isMidi();
+    source.set(m ? 'midi' : 'sounds');
+    for (const e of soundsOnly) e.hidden = m;
+    for (const e of midiOnly) e.hidden = !m;
+  };
+
   body.append(cols(
-    [listField, el('div', { className: 'row' }, controls.button('inst.more', () => openScreen('more')),
-      controls.button('inst.import', () => importInput.click()),
-      controls.button('inst.importFolder', () => folderInput.click()), del), importInput, folderInput,
+    [source, listField, instRow, importInput, folderInput,
     countField, scale, base,
     toggle(controls, 'layout.names', s.layout.showNames, (v) => { s.layout.showNames = v; saveLastSetup(); })],
     [
       slider(controls, 'sound.volume', { min: 0, max: 2, step: 0.01, value: s.sound.volume, fmt: pct, onInput: (v) => { s.sound.volume = v; opts(); if (state.inst?.kind === 'midi' && engine.midiOn) midi.volume(Math.min(1, v)); } }),
-      slider(controls, 'timing.cutoff', { min: 0, max: 3, step: 0.05, value: s.timing.cutoffTime, fmt: (v) => (v ? `${v.toFixed(2)}s` : 'off'), onInput: (v) => { s.timing.cutoffTime = v; opts(); } }),
+      cutoff,
       segmented(controls, 'timing.polyphony', [
         { value: 'poly', label: '♫♫', alt: 'Poly: sounds overlap' }, { value: 'mono', label: '♪', alt: 'Mono: one sound at a time' },
         { value: 'splice', label: '|♪|', alt: 'Splice: one at a time, each plays to its end; then the last one chosen' },
@@ -1311,12 +1341,13 @@ function buildInstruments(body) {
       toggle(controls, 'sound.velocity', s.sound.useVelocity, (v) => { s.sound.useVelocity = v; opts(); }),
       slider(controls, 'sound.lowVelocity', { min: 0, max: 1, step: 0.01, value: s.sound.lowVelocity, fmt: pct, onInput: (v) => { s.sound.lowVelocity = v; opts(); } }),
       slider(controls, 'sound.highVelocity', { min: 0, max: 1, step: 0.01, value: s.sound.highVelocity, fmt: pct, onInput: (v) => { s.sound.highVelocity = v; opts(); } }),
-      ...midiFields(),
+      ...midiOnly,
       cacheInfo,
-      el('div', { className: 'row' }, controls.button('cache.clear', async () => { await clearDiskCache(); status('Disk cache cleared.'); })),
+      cacheRow,
     ],
   ));
-  return { rebuilt: () => { instList.setSelected(state.entry?.id); syncDelete(); syncScale(); countField.sync(); } };
+  syncSource();
+  return { rebuilt: () => { instList.setSelected(state.entry?.id); syncDelete(); syncScale(); countField.sync(); syncSource(); } };
 }
 
 /** MIDI settings (AUMI iOS MIDIConfigViewController) and the list of MIDI ports. */
@@ -1770,7 +1801,7 @@ function buildTiming(body) {
 
 // ---------------------------------------------------------------- Setup tab
 
-let setupList; let setupNameField = null; let setupButtons = {};
+let setupList; let setupNameField = null; let setupButtons = {}; let setupNote = null;
 // the saved setup the current one was loaded from or last saved as (Save updates it; Rename and
 // Delete act on it), or null when the current setup isn't saved in this browser
 let savedAs = null;
@@ -1834,6 +1865,9 @@ function buildSetupView() {
     }),
     download: controls.button('setup.download', () => download(`${setupName(state.setup.metadata.name)}.aumi`, writeSetupJSON(state.setup), 'application/json')),
   };
+  // what Save, Update, Rename, Delete and Open did (the play screen's status line is hidden here)
+  setupNote = el('div', { className: 'setup-note' });
+  setupNote.setAttribute('role', 'status'); setupNote.setAttribute('aria-live', 'polite');
   const logo = el('img', { className: 'logo', src: 'img/logo.png', alt: 'AUMI — Adaptive Use Musical Instruments' });
   const listField = controls.field('setup.list', setupList.el);
   listField.classList.add('stack');
@@ -1842,6 +1876,7 @@ function buildSetupView() {
     el('div', { className: 'people' }, setupNameField),
     el('div', { className: 'row setup-crud', style: 'margin:14px 0 6px' },
       setupButtons.create, setupButtons.save, setupButtons.rename, setupButtons.remove),
+    setupNote,
     el('div', { className: 'row', style: 'margin:0 0 14px' },
       controls.button('setup.open', () => setupInput.click()),
       setupButtons.download,
