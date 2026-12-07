@@ -24,9 +24,11 @@ import { SCALES } from './model/scales.js';
 import { buildSlots, orderedPool, patternOrder, scrambleOrder, usesRelative, maxNotesFor } from './model/soundOrder.js';
 import { buildAreas, hitTest, LAYOUT_MACROS, spanFromCorner, spanFromPoints, scaleSpan } from './model/layout.js';
 import { MultiTap, TwoFingerHold } from './ui/gestures.js';
-import { midiNoteName, isMultisample } from './model/instrument.js';
+import { midiNoteName, isMultisample, makeInstrument } from './model/instrument.js';
 import { SampleCache, browserByteLoader, clearDiskCache, srcKey } from './audio/sampleCache.js';
 import { SoundEngine } from './audio/engine.js';
+import { MidiOut } from './audio/midi.js';
+import { GM_PROGRAMS, gmProgramLabel } from './model/gmPrograms.js';
 import {
   NoteScheduler, TIMING_STYLES, CHORD_PRESETS, CHORD_DEGREES, ARP_ORDERS, ARP_DIVISIONS, chordFromLegacy, chordToLegacy, isChromaticScale,
 } from './audio/scheduler.js';
@@ -58,7 +60,15 @@ const cache = new SampleCache({
   loadBytes: browserByteLoader({ blobStore }),
   decode: (bytes) => audioCtx.decodeAudioData(bytes),
 });
-const engine = new SoundEngine({ ctx: audioCtx, cache });
+// MIDI out (Web MIDI): Send MIDI and the ports switched off are kept in this browser, not the setup
+const midiPrefs = { send: true, disabled: [] };
+const saveMidiPrefs = () => prefsStore.put('midi', { ...midiPrefs }).catch(() => {});
+let midiView = null; // the Instruments screen's MIDI port list, while built
+const midi = new MidiOut({
+  onSave: (disabled) => { midiPrefs.disabled = disabled; saveMidiPrefs(); },
+  onChange: () => midiView?.sync(),
+});
+const engine = new SoundEngine({ ctx: audioCtx, cache, midi });
 // Every note goes through the scheduler: timing styles, echoes, patterns and chords can turn one
 // entry into many notes. The note the cursor plays right now (style None, chord root) is released
 // when the cursor leaves its box; scheduled notes are released after their own duration.
@@ -118,13 +128,23 @@ function loadInstrumentFile(url) {
 
 const importedEntry = (inst) => ({ ...summarize(inst, null), user: true, load: async () => inst, instrument: inst });
 
+// AUMI's MIDI instrument (instrumentslist.plist "MIDI"): no sounds of its own; it plays MIDI notes
+// on a scale (midi.js), or a simple tone without MIDI.
+const MIDI_INSTRUMENT = makeInstrument({
+  id: 'builtin-midi', kind: 'midi', scalable: true, midiLow: 36, midiHigh: 96, order: 400,
+  metadata: { name: 'MIDI', icon: '🎹', description: 'send MIDI notes', tags: ['midi'] }, source: { format: 'builtin' },
+});
+const midiEntry = () => ({ ...summarize(MIDI_INSTRUMENT, null), user: false, load: async () => MIDI_INSTRUMENT });
+
 async function loadCatalog() {
+  state.builtins = [midiEntry()];
   try {
     const res = await fetch(new URL('index.json', SOUNDS_URL));
     const index = await res.json();
     if (index.type !== INDEX_TYPE) throw new Error('not an instrument index');
     state.builtins = index.instruments
       .map((sum) => ({ ...sum, user: false, load: () => loadInstrumentFile(new URL(encodePath(sum.path), SOUNDS_URL).href) }))
+      .concat(midiEntry())
       .sort(byOrderThenName);
   } catch (e) {
     status(`Instrument index not found (${e.message}). Run: node tools/instruments.mjs index`, 0);
@@ -165,6 +185,7 @@ function rebuild() {
   scheduler.clear(); // waiting notes belonged to the old sound boxes
   scheduler.setEnv({ count: state.slots.length, reverse: state.setup.layout.reverse, chromatic: isChromaticScale(state.setup.scale.name), polyphony: state.setup.timing.polyphony });
   setTimeout(() => engine.prefetchRest(), 1500);
+  if (state.inst.kind === 'midi') startMidi();
   status(`${state.inst.metadata.icon} ${localized(state.inst.metadata.uinames)} — ${state.slots.filter((s) => !s.blank).length} sounds`);
   updatePlayButtons();
   screen?.rebuilt?.();
@@ -191,6 +212,7 @@ function applySetup(input, { warnings = [], label = '', checkSaved = true } = {}
   // setups from before chord toggles: derive them from AUMI's chord type
   if (!Array.isArray(input?.timing?.chordNotes)) Object.assign(s.timing, chordFromLegacy(s.timing.chord));
   scheduler.setTiming(s.timing);
+  midi.setChannel(s.midi.channel); engine.midiOffDelay = s.midi.offDelay;
   applyCamera();
   syncLooksLabel(); // now, not after the instrument has loaded
   s.tracker.type = { finger: 'pointer' }[s.tracker.type] ?? s.tracker.type;
@@ -518,6 +540,29 @@ function moveCursor(x, y, t = performance.now()) {
   Object.assign(lm, { x, y, t });
   state.cursor = { x, y, visible: true };
   updateHits();
+  sendCC1(x, y);
+}
+
+/** MIDI: the MIDI instrument with Speed = loudness on sends CC 1 from where the cursor is in the
+ *  sound areas (AUMISynth midiCC1): up in vertical layouts, right in horizontal ones. */
+function sendCC1(x, y) {
+  if (state.silent || state.inst?.kind !== 'midi' || !state.setup.sound.useVelocity || !engine.midiOn) return;
+  const { span, macro } = state.setup.layout;
+  const v = macro === 'horizontal' ? (x - (0.5 - span.w / 2)) / span.w : 1 - (y - (0.5 - span.h / 2)) / span.h;
+  midi.cc1(Math.max(0, Math.min(1, v)));
+}
+
+/** The MIDI instrument was chosen (or Send MIDI switched on): ask for MIDI, then send the channel
+ *  volume and the program, as AUMI iOS does when MIDI is enabled. */
+async function startMidi() {
+  if (!engine.sendMidi || state.inst?.kind !== 'midi') return;
+  if (!(await midi.connect())) { if (midi.error) status(`${midi.error} The MIDI instrument plays a tone.`); return; }
+  midiHello();
+}
+function midiHello() {
+  if (!engine.midiOn) return;
+  midi.volume(Math.min(1, state.setup.sound.volume));
+  midi.program(state.setup.midi.program ?? 0);
 }
 
 function updateHits() {
@@ -1013,7 +1058,9 @@ function toggleSilence() { setSilent(!state.silent); }
 function setSilent(on) {
   state.silent = on;
   if (state.pose?.training) setPoseTraining(false); // iOS: SILENCE ends training
-  if (on) { engine.panic(); scheduler.clear({ memory: true }); flashes.clear(); if (state.activeArea) state.activeArea = null; } else engine.resumeLoops();
+  // SILENCE: stop every sound, MIDI all notes off on every port, patterns start again from the
+  // beginning and the Memory loop is emptied
+  if (on) { engine.panic(); midi.allNotesOff(); scheduler.clear({ memory: true }); flashes.clear(); if (state.activeArea) state.activeArea = null; } else engine.resumeLoops();
   syncSilenceLabel();
 }
 function syncSilenceLabel() {
@@ -1254,7 +1301,7 @@ function buildInstruments(body) {
     countField, scale, base,
     toggle(controls, 'layout.names', s.layout.showNames, (v) => { s.layout.showNames = v; saveLastSetup(); })],
     [
-      slider(controls, 'sound.volume', { min: 0, max: 2, step: 0.01, value: s.sound.volume, fmt: pct, onInput: (v) => { s.sound.volume = v; opts(); } }),
+      slider(controls, 'sound.volume', { min: 0, max: 2, step: 0.01, value: s.sound.volume, fmt: pct, onInput: (v) => { s.sound.volume = v; opts(); if (state.inst?.kind === 'midi' && engine.midiOn) midi.volume(Math.min(1, v)); } }),
       slider(controls, 'timing.cutoff', { min: 0, max: 3, step: 0.05, value: s.timing.cutoffTime, fmt: (v) => (v ? `${v.toFixed(2)}s` : 'off'), onInput: (v) => { s.timing.cutoffTime = v; opts(); } }),
       segmented(controls, 'timing.polyphony', [
         { value: 'poly', label: '♫♫', alt: 'Poly: sounds overlap' }, { value: 'mono', label: '♪', alt: 'Mono: one sound at a time' },
@@ -1263,16 +1310,64 @@ function buildInstruments(body) {
       toggle(controls, 'sound.velocity', s.sound.useVelocity, (v) => { s.sound.useVelocity = v; opts(); }),
       slider(controls, 'sound.lowVelocity', { min: 0, max: 1, step: 0.01, value: s.sound.lowVelocity, fmt: pct, onInput: (v) => { s.sound.lowVelocity = v; opts(); } }),
       slider(controls, 'sound.highVelocity', { min: 0, max: 1, step: 0.01, value: s.sound.highVelocity, fmt: pct, onInput: (v) => { s.sound.highVelocity = v; opts(); } }),
-      toggle(controls, 'midi.enable', Boolean(engine.midiOut), async (v) => {
-        if (v) status((await engine.enableMidi()) ? 'MIDI output connected.' : 'No MIDI output found; MIDI instruments play a tone.');
-        else engine.midiOut = null;
-      }),
-      slider(controls, 'midi.channel', { min: 1, max: 16, step: 1, value: (s.midi.channel ?? 0) + 1, fmt: (v) => `${v}`, onInput: (v) => { s.midi.channel = v - 1; engine.midiChannel = v - 1; } }),
+      ...midiFields(),
       cacheInfo,
       el('div', { className: 'row' }, controls.button('cache.clear', async () => { await clearDiskCache(); status('Disk cache cleared.'); })),
     ],
   ));
   return { rebuilt: () => { instList.setSelected(state.entry?.id); syncDelete(); syncScale(); countField.sync(); } };
+}
+
+/** MIDI settings (AUMI iOS MIDIConfigViewController) and the list of MIDI ports. */
+function midiFields() {
+  const s = state.setup;
+  const list = el('div', { className: 'midi-ports' });
+  const note = el('div', { className: 'log' });
+  const sync = () => {
+    list.replaceChildren(...midi.ports().map((p) => {
+      const cb = el('input', { type: 'checkbox', checked: p.enabled });
+      cb.addEventListener('change', () => midi.setEnabled(p.key, cb.checked));
+      return el('label', { className: 'midi-port' }, cb, el('span', { textContent: p.name }),
+        p.manufacturer ? el('span', { className: 'sub', textContent: p.manufacturer }) : '');
+    }));
+    note.textContent = !midi.supported ? 'This browser has no Web MIDI: use Chrome or Edge for MIDI. The MIDI instrument plays a tone.'
+      : midi.error ?? (!midi.connected ? 'Not connected yet: choose the MIDI instrument, or press Refresh.'
+        : midi.outputs.length ? `MIDI goes to ${midi.targets.length} of ${midi.outputs.length} port${midi.outputs.length === 1 ? '' : 's'}.`
+          : 'No MIDI ports found. Connect a device or start a MIDI app, then press Refresh.');
+  };
+  midiView = { sync };
+  sync();
+  const refresh = controls.button('midi.refresh', async () => {
+    const was = midi.connected;
+    await midi.connect();
+    sync();
+    if (!was && midi.connected && state.inst?.kind === 'midi') midiHello();
+  });
+  refresh.disabled = !midi.supported;
+  const panic = controls.button('midi.panic', () => midi.allNotesOff(), { className: 'danger' });
+  const ports = controls.field('midi.ports', el('div', {}, list, note, el('div', { className: 'row' }, refresh, panic)));
+  ports.classList.add('stack');
+  // a program change, then middle C so you can hear it (AUMI playMIDIExample)
+  const pick = async () => {
+    if (!engine.sendMidi) return;
+    if (!midi.connected) await midi.connect();
+    if (!engine.midiOn) return;
+    midi.program(s.midi.program);
+    midi.noteOn(60, 0.75); midi.noteOff(60, 0.8);
+  };
+  return [
+    toggle(controls, 'midi.send', engine.sendMidi, (v) => {
+      if (!v) midi.allNotesOff();
+      engine.sendMidi = v; midiPrefs.send = v; saveMidiPrefs();
+      if (v) startMidi();
+    }),
+    slider(controls, 'midi.channel', { min: 1, max: 16, step: 1, value: (s.midi.channel ?? 0) + 1, fmt: (v) => `${v}`,
+      onInput: (v) => { midi.releaseAll(); s.midi.channel = v - 1; midi.setChannel(v - 1); saveLastSetup(); } }),
+    slider(controls, 'midi.offDelay', { min: 0, max: 2, step: 0.1, value: s.midi.offDelay ?? 0.2, fmt: (v) => `${v.toFixed(1)}s`,
+      onInput: (v) => { s.midi.offDelay = v; engine.midiOffDelay = v; saveLastSetup(); } }),
+    select(controls, 'midi.program', GM_PROGRAMS.map((_, i) => [i, gmProgramLabel(i)]), s.midi.program ?? 0, (v) => { s.midi.program = Number(v); saveLastSetup(); pick(); }),
+    ports,
+  ];
 }
 
 // ---- Sounds (SOViewController): number of notes, scale, sound order
@@ -1837,6 +1932,8 @@ async function main() {
   setup.tracker.type = 'pointer';
   setup.layout.showNames = true;
   try { const saved = await prefsStore.get('lastSetup'); if (saved) setup = saved; } catch { /* first run */ }
+  try { Object.assign(midiPrefs, await prefsStore.get('midi') ?? {}); } catch { /* first run */ }
+  midi.disabled = new Set(midiPrefs.disabled); engine.sendMidi = midiPrefs.send !== false;
   selectView('play');
   trackerWorker = startTrackerWorker();
   applySetup(setup);
@@ -1855,5 +1952,5 @@ async function main() {
 }
 
 // exposed for debugging in the console
-window.aumi = { state, cache, engine, scheduler, applySetup, camera, controls, srcKey, openScreen, selectView, get trackerWorker() { return trackerWorker; } };
+window.aumi = { state, cache, engine, midi, scheduler, applySetup, camera, controls, srcKey, openScreen, selectView, get trackerWorker() { return trackerWorker; } };
 main();

@@ -191,3 +191,9 @@ body.gui-hidden .view { bottom: 0; }
 #playbuttons .ctl.has-sub { flex-direction: column; gap: 1px; }
 #playbuttons .ctl-sub { display: block; max-width: 100%; font-size: .68rem; font-weight: 600; color: #1d3b8f;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* MIDI port list (Instruments screen) */
+.midi-ports { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.midi-port { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.midi-port input { width: 20px; height: 20px; accent-color: var(--accent); }
+.midi-port .sub { color: var(--muted); font-size: .9em; }

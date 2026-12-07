@@ -55,7 +55,9 @@ The interface is screen based, not menu based, following the iOS app:
   *Looks*, *Instruments*, *Sound Order* (only for instruments whose sounds can be reordered),
   *Camera & Trackers*, *Timing & Chords* open full screens (each with **Done**; Escape also closes them).
   The red **SILENCE** button is a toggle, as in AUMI iOS: a tap silences everything (trackers and
-  loops too) and it reads **RESUME**; a tap plays again. With a MIDI instrument it reads **CLEAR MIDI**.
+  loops too) and it reads **RESUME**; a tap plays again. It also sends MIDI all notes off to every
+  MIDI port that is on, starts patterns (such as Happy Birthday) from the beginning again, and
+  empties the Memory loop. With the MIDI instrument it reads **CLEAR MIDI**.
   Under it, the red **Reset** button (AUMI's default button) loads the setup saved as "Default",
   or else AUMI's built-in defaults (`defaultEnvironmentsDict`) plus safe camera and arpeggio
   settings; who is playing is kept. Setups are also kept within the controls' safe ranges when loaded.
@@ -90,6 +92,16 @@ The interface is screen based, not menu based, following the iOS app:
   (♪… *Monophonic whole* is new: a sound is never cut off; new notes wait until it has finished,
   then the last sound box chosen plays),
   velocity range, MIDI, import and delete, and **More…**.
+- **MIDI** (MIDIConfigViewController, on the Instruments screen): the built-in **MIDI** instrument
+  (AUMI's, order 400) plays MIDI notes on a scale through Web MIDI (Chrome, Edge; not Safari,
+  where it plays a simple tone). As in AUMI iOS it sends note on/off (the note off the **Off
+  Delay** after the cursor leaves; mono ends the other notes), CC 1 from where the cursor is
+  (up in vertical layouts, right in horizontal ones) when Speed = loudness is on, at most 30 a
+  second, CC 7 volume, and Program Change from the 128 General MIDI names (choosing one plays
+  middle C). **Send MIDI**, **Channel**, **Off Delay**, **Program**, and **MIDI Ports**: MIDI goes
+  to every port, as iOS does; a port can be switched off (remembered by name in this browser;
+  new ports are on). **Refresh** rereads the ports (they also update when the browser notices a
+  change). **MIDI Panic** sends all notes off: CC 123 and note offs 36–95 on all 16 channels.
 - **More AUMI Instruments** (MoreInstsViewController, WebAUMIInsts): the list from aumiapp.com
   (or another list: type a URL, or "aumi" / "jhhl"), with ♬ / 🥁 / 😀, size, description and
   credit; ✓ for instruments already here. Sorts: Original, Name, Section, Credits, Newest,
@@ -185,7 +197,8 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 | | `src/model/layout.js` | Layout macros that output polygons: vertical, horizontal, grid (AUMI center-out order), circle (ring segments), semicircle (arch segments); span fitting; hit-testing |
 | | `src/model/scales.js`, `metadata.js`, `legacyEnums.js` | AUMI scales, the Metadata object (i18n), legacy enum ↔ string ids |
 | Audio | `src/audio/sampleCache.js` | Lazy loading: on-screen sounds first, the rest in the background; duplicate requests share one load; LRU memory budget; on-screen sounds kept loaded; Cache Storage on disk |
-| | `src/audio/engine.js` | Web Audio: velocity layers, round robin, pitch from root note, poly/mono/splice, cutoff, envelopes, loops whose volume follows distance, Web MIDI out; scheduled notes carry their own velocity and length |
+| | `src/audio/engine.js` | Web Audio: velocity layers, round robin, pitch from root note, poly/mono/splice, cutoff, envelopes, loops whose volume follows distance, MIDI through `midi.js`; scheduled notes carry their own velocity and length |
+| | `src/audio/midi.js`, `src/model/gmPrograms.js` | Web MIDI out (MIDIUtils/AUMISynth port): every port unless switched off, note on/off with off delay, CC 1 (30/s), CC 7, Program Change, all notes off; the General MIDI program names |
 | | `src/audio/scheduler.js` | Note scheduler (AUMI EventQueue port): timing styles, patterns, echo fades, chords in scale steps, arpeggiator, the queue ("last" replaces, mono clears waiting notes), holding gestures (Finish pattern, Monophonic whole) and keeping the last box chosen. Pure, tested without audio |
 | Tracking | `src/trackers/trackers.js` | Tracker interface; each tracker lists its settings. Motion: AUMI-style spot tracker (Shi–Tomasi corners at least *closeness* apart, block-matched frame to frame; spots moving more than *sensitivity* move the cursor by their average × *multiply*, smoothed; 2 s at an edge recenters; still spots are recycled). Color/Distance (AUMI rgb4 codes, so old `colorMap` strings still work, plus a color range). Face (MediaPipe BlazeFace, `blazeface.js`: Nose, Forehead or Halo) |
 | | `src/trackers/trackerWorker.js`, `remote.js` | The Web Worker that runs Motion/Relative/Color/Distance, and its page-side proxy |

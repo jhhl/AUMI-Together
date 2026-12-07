@@ -4,14 +4,15 @@
 //  - pitch shifting from rootNote (multisample instruments), tune in cents
 //  - poly / mono / splice polyphony (splice: nothing is cut off; the scheduler waits for sounds to end), cutoff time, attack/release envelopes (AUMI Sings ASR)
 //  - loop ("proximity") instruments: all loops run, gain follows distance to the cursor
-//  - MIDI kind: Web MIDI output when available, otherwise a soft sine fallback voice
+//  - MIDI kind: notes go to the MIDI ports (midi.js) when MIDI is on and a port is on; otherwise a
+//    soft sine fallback voice plays
 
 import { SILENCE } from './sampleCache.js';
 
 const dbToGain = (db) => 10 ** (db / 20);
 
 export class SoundEngine {
-  constructor({ ctx, cache }) {
+  constructor({ ctx, cache, midi = null }) {
     this.ctx = ctx;
     this.cache = cache;
     this.master = ctx.createGain();
@@ -23,8 +24,9 @@ export class SoundEngine {
     this.rr = new Map(); // slot index -> round robin state
     this.loops = new Map(); // slot index -> {gain, source}
     this.opts = { volume: 1, polyphony: 'poly', cutoffTime: 0, useVelocity: false, lowVelocity: 0.15, highVelocity: 1 };
-    this.midiOut = null;
-    this.midiChannel = 0;
+    this.midi = midi; // MidiOut
+    this.sendMidi = true; // the Send MIDI switch
+    this.midiOffDelay = 0.2; // s after the cursor leaves (setup.midi.offDelay)
     this.midiEnds = new Map(); // MIDI note -> onEnd, for notes held until exit
   }
 
@@ -71,9 +73,9 @@ export class SoundEngine {
     const vel = info.vel ?? this.#velocity(info.speed ?? 0);
     if (vel <= 0) return end();
     if (this.inst?.kind === 'midi') {
-      const ms = this.#midiNote(slot.midi_note, vel);
+      const ms = this.#midiNote(slot.midi_note, vel, info.chord);
       const off = info.duration ?? (ms === undefined ? undefined : ms / 1000);
-      if (info.duration) setTimeout(() => this.#midiOff(slot.midi_note), info.duration * 1000);
+      if (info.duration && ms === undefined) this.midi.noteOff(slot.midi_note, info.duration);
       if (off !== undefined) setTimeout(end, off * 1000); else { this.midiEnds.get(slot.midi_note)?.(); this.midiEnds.set(slot.midi_note, end); }
       return;
     }
@@ -104,7 +106,7 @@ export class SoundEngine {
   exit(slot) {
     if (!slot) return;
     if (this.inst?.kind === 'midi') {
-      this.#midiOff(slot.midi_note);
+      this.midi?.noteOff(slot.midi_note, this.midiOffDelay); // only for a note that is on
       this.midiEnds.get(slot.midi_note)?.(); this.midiEnds.delete(slot.midi_note);
       return;
     }
@@ -121,7 +123,7 @@ export class SoundEngine {
     this.#stopAll(0.02);
     for (const l of this.loops.values()) { try { l.source?.stop(); } catch { /* not started */ } l.gain.disconnect(); }
     this.loops.clear();
-    if (this.midiOut) for (let n = 0; n < 128; n++) this.midiOut.send([0x80 | this.midiChannel, n, 0]);
+    this.midi?.releaseAll(); // the MIDI notes this played (SILENCE also sends all notes off: app.js)
     for (const end of this.midiEnds.values()) end();
     this.midiEnds.clear();
   }
@@ -250,17 +252,17 @@ export class SoundEngine {
 
   // ------------------------------------------------------------ MIDI
 
-  async enableMidi() {
-    if (!navigator.requestMIDIAccess) return false;
-    try {
-      const access = await navigator.requestMIDIAccess();
-      this.midiOut = [...access.outputs.values()][0] ?? null;
-      return Boolean(this.midiOut);
-    } catch { return false; }
-  }
+  /** Do MIDI instruments send MIDI now? (Send MIDI is on and a port is on) */
+  get midiOn() { return Boolean(this.sendMidi && this.midi?.active); }
 
-  #midiNote(note, vel) {
-    if (this.midiOut) { this.midiOut.send([0x90 | this.midiChannel, note, Math.max(1, Math.round(vel * 127))]); return undefined; }
+  /** Returns the fallback tone's length (ms), or undefined if the note went out as MIDI. */
+  #midiNote(note, vel, chord) {
+    if (this.midiOn) {
+      // mono: one note at a time, but a chord's notes don't end each other (AUMISynth playMidi iota)
+      if (this.opts.polyphony !== 'poly' && !chord) this.midi.othersOff(note);
+      this.midi.noteOn(note, vel);
+      return undefined;
+    }
     // fallback tone so MIDI instruments are audible without a synth
     const ctx = this.ctx; const t = ctx.currentTime;
     const o = ctx.createOscillator(); const g = ctx.createGain();
@@ -268,9 +270,5 @@ export class SoundEngine {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25 * vel, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + 1.25);
     return 1250; // the fallback tone's length (ms)
-  }
-
-  #midiOff(note) {
-    if (this.midiOut && note !== null) this.midiOut.send([0x80 | this.midiChannel, note, 0], performance.now() + 200);
   }
 }
