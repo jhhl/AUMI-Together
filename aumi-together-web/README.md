@@ -3,14 +3,16 @@
 First stage of AUMI Together (see the [project wiki](https://github.com/jhhl/AUMI-Together/wiki)):
 a browser version of AUMI that reads old AUMI iOS setups and instruments. Networking comes later.
 
-No build step and no dependencies: plain ES modules that run in the browser and, for everything
-except audio/camera/DOM, in Node (which is how they are tested).
+No build step and no npm dependencies: plain ES modules that run in the browser and, for everything
+except audio/camera/DOM, in Node (which is how they are tested). The Face tracker uses MediaPipe's
+BlazeFace face detector, kept in `public/vendor/mediapipe/` (Apache 2.0; see its README) so it works
+offline. A server must send `.wasm` files as `application/wasm`.
 
 ## Run
 
 ```bash
 npm run serve        # then open http://localhost:8765/public/index.html
-npm test             # 56 tests, Node 18+
+npm test             # Node 18+
 ```
 
 `npm run serve` is `tools/serve.mjs`: it serves the folder without caching and relays AUMI
@@ -32,8 +34,10 @@ they are very different from AUMI iOS environments. Reading a setup checks its v
   `pose_learning_sensitivity`, `pose_matching_sensitivity`, `pose_enhance`). As AUMI iOS does,
   an unknown environment version gets the default environment. Setups using the Pose tracker
   open with the Motion tracker (no pose tracker here yet); their pose settings are kept.
-- *Save for AUMI iOS* writes setup 1.5 with environment 1.2 (AUMI iOS ignores environments it
-  doesn't know), plus `cameraFrontBack` for older AUMI versions.
+- *Save for AUMI iOS* writes setup 1.5 with environment 2.0, the version AUMI iOS is moving to
+  (AUMI iOS 2.2.3 and earlier ignore environments they don't know): it adds the Relative tracker
+  (`trackerType` 6), `relativeReturnTime`, `relativeStillLimit`, `brightness` and `contrast`, plus
+  `cameraFrontBack` for older AUMI versions. Older setups are migrated to 2.0 when read.
 
 ## Screens, like AUMI for iOS
 

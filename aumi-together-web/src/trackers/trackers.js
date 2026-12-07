@@ -15,7 +15,7 @@ export const TRACKER_INFO = [
     help: 'Finds high-contrast spots in the image and follows them from frame to frame. Spots that move more than the sensitivity are "meaningful motion"; their average movement, multiplied, moves the cursor. If the cursor stays at an edge for 2 seconds it goes back to the center. Works best with good light and a plain background.' },
   { id: 'face', title: 'Face', icon: '🙂', alt: 'Cursor follows your face', legacy: 'face',
     options: ['showFeatures'],
-    help: 'Puts the cursor on the face it finds (the browser\'s built-in face detector, in Chrome). When it cannot find a face it leaves the cursor where it is. Where there is no face detector, Motion is used instead.' },
+    help: 'Puts the cursor on the nose of the nearest face it finds (MediaPipe BlazeFace, which comes with AUMI Together, so it works offline). It keeps finding the face when the head is tilted or turned to the side. When it cannot find a face it leaves the cursor where it is. The first time, loading the face detector takes a few seconds.' },
   { id: 'color', title: 'Color', icon: '🎨', alt: 'Cursor follows a chosen color', legacy: 'color',
     options: ['colorRange', 'showFeatures', 'colorClear'],
     help: 'Puts the cursor in the middle of the biggest patch of the tracked color (other patches of it are ignored). Double-click (double-tap) the video on a colored object to add its color; do it again to add more shades. A bright sticker on a glove, hat or stick works well. Colors are stored as in AUMI iOS, so old setups keep their colors.' },
@@ -308,42 +308,52 @@ export function biggestBlob(mask, width, height) {
 
 // ---------------------------------------------------------------- face
 
+/**
+ * Face: MediaPipe BlazeFace (see blazeface.js) puts the cursor on the nose of the nearest face,
+ * also when the head is tilted or turned. While it loads the cursor stays put; when no face is
+ * found it stays where it was (as AUMI iOS). If the detector can't be loaded (or outside a
+ * browser) the Motion tracker is used, and onStatus says so.
+ */
 export class FaceTracker {
-  constructor(params = {}) {
-    this.available = typeof globalThis.FaceDetector === 'function';
-    this.detector = this.available ? new globalThis.FaceDetector({ fastMode: true, maxDetectedFaces: 4 }) : null;
+  constructor(params = {}, { onStatus } = {}) {
     this.fallback = new MotionTracker(params);
-    this.busy = false; this.lastResult = { objects: [] };
+    this.finder = null; this.failed = false;
+    if (typeof document === 'undefined' || typeof OffscreenCanvas === 'undefined') { this.failed = true; return; }
+    import('./blazeface.js').then((m) => {
+      if (!m.detectorReady) onStatus?.('Loading the face detector…', 0);
+      return m.loadFaceDetector().then((d) => {
+        this.finder = new m.FaceFinder(d);
+        onStatus?.('Face detector ready.', 2500);
+      });
+    }).catch((e) => {
+      this.failed = true;
+      onStatus?.(`The face detector could not be loaded (${e?.message ?? e}); the Face tracker is using Motion instead.`, 8000);
+    });
   }
   configure(p) { this.fallback.configure(p); }
-  /** Detects on the transformed frame; the result is used on the following frames. */
+  reset() { this.fallback.reset(); }
   process(frame) {
-    if (!this.detector || !frame.image) return this.fallback.process(frame);
-    if (!this.busy) {
-      this.busy = true;
-      this.detector.detect(frame.image).then((faces) => {
-        const W = frame.width; const H = frame.height;
-        this.lastResult = faces.length ? {
-          objects: faces.map((f, id) => {
-            const b = f.boundingBox;
-            const nose = f.landmarks?.find((l) => l.type === 'nose')?.locations?.[0];
-            return { id, x: (nose?.x ?? b.x + b.width / 2) / W, y: (nose?.y ?? b.y + b.height / 2) / H, dx: 0, dy: 0, size: (b.width * b.height) / (W * H), confidence: 1 };
-          }),
-          debug: { face: { x: faces[0].boundingBox.x / W, y: faces[0].boundingBox.y / H, w: faces[0].boundingBox.width / W, h: faces[0].boundingBox.height / H } },
-        } : { objects: [] };
-      }).catch(() => { this.detector = null; }).finally(() => { this.busy = false; });
+    if (this.finder && frame.image) {
+      let face = null;
+      try { face = this.finder.find(frame.image); } catch { face = null; }
+      if (!face) return { objects: [] };
+      return {
+        objects: [{ id: 0, x: face.x, y: face.y, dx: 0, dy: 0, size: face.w * face.h, confidence: 1, time: frame.time }],
+        debug: { face: { x: face.x - face.w / 2, y: face.y - face.h / 2, w: face.w, h: face.h } },
+      };
     }
-    return this.lastResult;
+    if (this.failed) return this.fallback.process(frame);
+    return { objects: [] }; // still loading
   }
 }
 
-export function makeTracker(type, params) {
+export function makeTracker(type, params, hooks = {}) {
   switch (type) {
     case 'motion': return new MotionTracker(params);
     case 'relative': return new RelativeTracker(params);
     case 'color': return new ColorTracker({ ...params, distance: false });
     case 'distance': return new ColorTracker({ ...params, distance: true });
-    case 'face': return new FaceTracker(params);
+    case 'face': return new FaceTracker(params, hooks);
     default: return null; // pointer: handled by DOM events
   }
 }

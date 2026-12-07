@@ -373,7 +373,7 @@ function applyCamera() {
 function setTracker(type, { fromSetup = false } = {}) {
   const wasRelative = usesRelative(state.setup, state.inst);
   state.setup.tracker.type = type;
-  state.tracker = makeTracker(type, trackerParams());
+  state.tracker = makeTracker(type, trackerParams(), { onStatus: status });
   state.debug = null;
   if (type !== 'pointer' && !camera.running && !fromSetup) startCamera();
   if (type === 'pointer') state.cursor.visible = false;

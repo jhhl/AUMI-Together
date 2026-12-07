@@ -338,3 +338,22 @@ test('Number of notes tops out at the instrument\'s own notes (MIDI 61, loops 16
   const loops = makeInstrument({ kind: 'loop', pool: Array.from({ length: 20 }, (_, i) => ({ name: `L${i}`, src: { url: `${i}` } })), metadata: { name: 'Loops' } });
   assert.equal(maxNotesFor(loops, s), 16);
 });
+
+test('Face tracker: BlazeFace face position, tilted copies mapped back, Motion outside a browser', async () => {
+  const { unrotate, pickFace, TILT } = await import('../src/trackers/blazeface.js');
+  // a point found in a copy rotated 90° (square frame) is back where it was
+  const p = unrotate(0.5, 0.25, 90, 100, 100); // straight up in the rotated copy…
+  assert.ok(Math.abs(p.x - 0.25) < 1e-9 && Math.abs(p.y - 0.5) < 1e-9, '…is to the left in the frame');
+  const q = unrotate(0.7, 0.4, TILT, 320, 240); const back = unrotate(q.x, q.y, -TILT, 320, 240);
+  assert.ok(Math.abs(back.x - 0.7) < 1e-9 && Math.abs(back.y - 0.4) < 1e-9);
+  assert.deepEqual(unrotate(0.3, 0.6, 0, 320, 240), { x: 0.3, y: 0.6 });
+  // the biggest face wins; its nose tip is the point
+  const det = (x, y, w, h, nose) => ({ boundingBox: { originX: x, originY: y, width: w, height: h }, keypoints: nose ? [{}, {}, nose] : undefined });
+  const f = pickFace({ detections: [det(0, 0, 20, 20), det(100, 60, 80, 80, { x: 0.43, y: 0.41 })] }, 320, 240);
+  assert.deepEqual(f, { x: 0.43, y: 0.41, w: 0.25, h: 1 / 3 });
+  assert.deepEqual(pickFace({ detections: [det(100, 60, 80, 80)] }, 320, 240), { x: 140 / 320, y: 100 / 240, w: 0.25, h: 1 / 3 });
+  assert.equal(pickFace({ detections: [] }, 320, 240), null);
+  assert.deepEqual(pickFace({ detections: [det(0, 0, 20, 20), det(100, 60, 80, 80)] }, 320, 240, { x: 0.05, y: 0.05 }), { x: 10 / 320, y: 10 / 240, w: 20 / 320, h: 20 / 240 }, 'the face nearest the last one is followed');
+  const t = makeTracker('face', {});
+  assert.equal(t.failed, true, 'no browser: Motion');
+});

@@ -1,0 +1,108 @@
+// Face finding for the Face tracker: MediaPipe's BlazeFace (short range) face detector, kept in
+// public/vendor/mediapipe (Apache 2.0) so it works offline. Only the face's position is used.
+//
+// Tilt and turn: BlazeFace finds faces turned to the side and tilted a long way (in tests, still
+// found at 90°), and detections down to a low confidence are accepted. When the upright frame has
+// no face, copies rotated by ±TILT degrees are tried too (the one that worked last first).
+// With more than one face, the one nearest the last position is followed (the biggest at first).
+// The loader needs a browser; unrotate() and pickFace() are pure, for tests.
+
+const BASE = new URL('../../public/vendor/mediapipe/', import.meta.url);
+export const TILT = 35; // degrees
+const MIN_CONFIDENCE = 0.35;
+
+let loading = null;
+export let detectorReady = false;
+
+/** Load (once) the MediaPipe face detector; GPU if the browser allows it, else CPU. */
+export function loadFaceDetector() {
+  loading ??= (async () => {
+    const { FaceDetector } = await import(new URL('vision_bundle.mjs', BASE).href);
+    const fileset = {
+      wasmLoaderPath: new URL('wasm/vision_wasm_internal.js', BASE).href,
+      wasmBinaryPath: new URL('wasm/vision_wasm_internal.wasm', BASE).href,
+    };
+    const make = (delegate) => FaceDetector.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: new URL('blaze_face_short_range.tflite', BASE).href, delegate },
+      runningMode: 'IMAGE',
+      minDetectionConfidence: MIN_CONFIDENCE,
+    });
+    let d;
+    try { d = await make('GPU'); } catch { d = await make('CPU'); }
+    detectorReady = true;
+    return d;
+  })();
+  loading.catch(() => { loading = null; }); // let a later try load it again
+  return loading;
+}
+
+/**
+ * A point found in a copy of a w×h image rotated by `deg` about its center, back in the
+ * original image (normalized 0–1 coordinates in, and out).
+ */
+export function unrotate(x, y, deg, w, h) {
+  if (!deg) return { x, y };
+  const a = (-deg * Math.PI) / 180;
+  const px = (x - 0.5) * w; const py = (y - 0.5) * h;
+  return { x: 0.5 + (px * Math.cos(a) - py * Math.sin(a)) / w, y: 0.5 + (px * Math.sin(a) + py * Math.cos(a)) / h };
+}
+
+/** Where a frame point lands in the copy rotated by `deg` (the inverse of unrotate). */
+export const rotate = (x, y, deg, w, h) => unrotate(x, y, -deg, w, h);
+
+/**
+ * One face of a MediaPipe result, as normalized {x, y, w, h}: x, y is the nose tip (keypoint 2),
+ * or the middle of the box; w, h the box. The face nearest `near` ({x, y}, normalized), or else
+ * the biggest (nearest the camera).
+ */
+export function pickFace(result, W, H, near = null) {
+  const faces = (result?.detections ?? []).map((d) => {
+    const b = d.boundingBox; const nose = d.keypoints?.[2];
+    return {
+      x: nose ? nose.x : (b.originX + b.width / 2) / W,
+      y: nose ? nose.y : (b.originY + b.height / 2) / H,
+      w: b.width / W, h: b.height / H,
+    };
+  });
+  if (!faces.length) return null;
+  const better = near
+    ? (a, b) => Math.hypot(b.x - near.x, b.y - near.y) < Math.hypot(a.x - near.x, a.y - near.y)
+    : (a, b) => b.w * b.h > a.w * a.h;
+  return faces.reduce((a, b) => (better(a, b) ? b : a));
+}
+
+/** Finds the face in ImageData frames, trying tilted copies when the upright frame has none. */
+export class FaceFinder {
+  constructor(detector) { this.detector = detector; this.lastTilt = 0; this.last = null; this.src = null; this.rot = null; }
+
+  /** @returns {{x, y, w, h, tilt}|null} normalized, in the frame's own coordinates */
+  find(image) {
+    const { width: W, height: H } = image;
+    // upright first (BlazeFace itself copes with most tilts), then the tilt that worked last
+    const tilts = [0, ...(this.lastTilt ? [this.lastTilt] : []), ...[TILT, -TILT].filter((t) => t !== this.lastTilt)];
+    for (const tilt of tilts) {
+      const near = this.last && tilt ? rotate(this.last.x, this.last.y, tilt, W, H) : this.last;
+      const face = pickFace(this.detector.detect(tilt ? this.#rotated(image, tilt) : image), W, H, near);
+      if (!face) continue;
+      this.lastTilt = tilt;
+      const at = unrotate(face.x, face.y, tilt, W, H);
+      this.last = at;
+      return { ...face, ...at, tilt };
+    }
+    return null;
+  }
+
+  #rotated(image, deg) {
+    const { width: W, height: H } = image;
+    if (!this.src || this.src.width !== W || this.src.height !== H) {
+      this.src = new OffscreenCanvas(W, H); this.rot = new OffscreenCanvas(W, H);
+    }
+    this.src.getContext('2d').putImageData(image, 0, 0);
+    const c = this.rot.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#808080'; c.fillRect(0, 0, W, H);
+    c.translate(W / 2, H / 2); c.rotate((deg * Math.PI) / 180); c.translate(-W / 2, -H / 2);
+    c.drawImage(this.src, 0, 0);
+    return this.rot;
+  }
+}

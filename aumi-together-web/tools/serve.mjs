@@ -26,6 +26,7 @@ const TYPES = {
   '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.aif': 'audio/aiff', '.aiff': 'audio/aiff',
   '.caf': 'audio/x-caf', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.plist': 'application/xml', '.aumi': 'application/octet-stream',
   '.aumiinst': 'application/octet-stream', '.sfz': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
+  '.wasm': 'application/wasm', '.tflite': 'application/octet-stream',
 };
 
 /** aumiinst://host/path → https://host/path; only http(s) to the allowed hosts. */
