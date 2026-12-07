@@ -1,0 +1,258 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Noises",
+ "metadata": {
+  "version": 1,
+  "name": "Noises",
+  "uinames": {
+   "default": "Noises"
+  },
+  "icon": "⁉️",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "from Dr. Nerve"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "percussive"
+  ],
+  "created": "2026-12-06T19:32:55.644Z",
+  "modified": "2026-12-06T19:32:55.644Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": false,
+ "midiLow": 50,
+ "midiHigh": 93,
+ "translatesMIDIName": false,
+ "order": 62,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "Do",
+   "file": "Do.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "Di",
+   "file": "Di.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "Re",
+   "file": "Re.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "Ri",
+   "file": "Ri.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "Mi",
+   "file": "Mi.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "Fa",
+   "file": "Fa.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "Fi",
+   "file": "Fi.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "So",
+   "file": "So.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "Si",
+   "file": "Si.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "La",
+   "file": "La.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "Li",
+   "file": "Li.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "Ti",
+   "file": "Ti.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "Bell stapling",
+   "file": "Bell stapling.mp3"
+  },
+  {
+   "id": "s13",
+   "name": "Broken telegraph",
+   "file": "Broken telegraph.mp3"
+  },
+  {
+   "id": "s14",
+   "name": "Chase the duckling",
+   "file": "Chase the duckling.mp3"
+  },
+  {
+   "id": "s15",
+   "name": "Clean your boots",
+   "file": "Clean your boots.mp3"
+  },
+  {
+   "id": "s16",
+   "name": "Cluck squeek",
+   "file": "Cluck squeek.mp3"
+  },
+  {
+   "id": "s17",
+   "name": "Contemplate",
+   "file": "Contemplate.mp3"
+  },
+  {
+   "id": "s18",
+   "name": "Crossing traffic",
+   "file": "Crossing traffic.mp3"
+  },
+  {
+   "id": "s19",
+   "name": "Crying",
+   "file": "Crying.mp3"
+  },
+  {
+   "id": "s20",
+   "name": "Disunion",
+   "file": "Disunion.mp3"
+  },
+  {
+   "id": "s21",
+   "name": "Dropped the flatware",
+   "file": "Dropped the flatware.mp3"
+  },
+  {
+   "id": "s22",
+   "name": "Feeding time",
+   "file": "Feeding time.mp3"
+  },
+  {
+   "id": "s23",
+   "name": "Fell in New Orleans",
+   "file": "Fell in New Orleans.mp3"
+  },
+  {
+   "id": "s24",
+   "name": "Fell in the trash",
+   "file": "Fell in the trash.mp3"
+  },
+  {
+   "id": "s25",
+   "name": "Flat tire",
+   "file": "Flat tire.mp3"
+  },
+  {
+   "id": "s26",
+   "name": "Here we are",
+   "file": "Here we are.mp3"
+  },
+  {
+   "id": "s27",
+   "name": "In trouble",
+   "file": "In trouble.mp3"
+  },
+  {
+   "id": "s28",
+   "name": "Jingle junk",
+   "file": "Jingle junk.mp3"
+  },
+  {
+   "id": "s29",
+   "name": "Long duck",
+   "file": "Long duck.mp3"
+  },
+  {
+   "id": "s30",
+   "name": "Look and hide",
+   "file": "Look and hide.mp3"
+  },
+  {
+   "id": "s31",
+   "name": "Loose walk",
+   "file": "Loose walk.mp3"
+  },
+  {
+   "id": "s32",
+   "name": "Poison ivy",
+   "file": "Poison ivy.mp3"
+  },
+  {
+   "id": "s33",
+   "name": "Ramp horns",
+   "file": "Ramp horns.mp3"
+  },
+  {
+   "id": "s34",
+   "name": "Shrunken train crossing",
+   "file": "Shrunken train crossing.mp3"
+  },
+  {
+   "id": "s35",
+   "name": "Shrunken train hits elk",
+   "file": "Shrunken train hits elk.mp3"
+  },
+  {
+   "id": "s36",
+   "name": "Sifting",
+   "file": "Sifting.mp3"
+  },
+  {
+   "id": "s37",
+   "name": "Sleeping toad",
+   "file": "Sleeping toad.mp3"
+  },
+  {
+   "id": "s38",
+   "name": "Slipped on the rake",
+   "file": "Slipped on the rake.mp3"
+  },
+  {
+   "id": "s39",
+   "name": "Spank the mosquito",
+   "file": "Spank the mosquito.mp3"
+  },
+  {
+   "id": "s40",
+   "name": "Squeek clock",
+   "file": "Squeek clock.mp3"
+  },
+  {
+   "id": "s41",
+   "name": "This just In",
+   "file": "This just In.mp3"
+  },
+  {
+   "id": "s42",
+   "name": "Trip over things",
+   "file": "Trip over things.mp3"
+  },
+  {
+   "id": "s43",
+   "name": "Upstairs",
+   "file": "Upstairs.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

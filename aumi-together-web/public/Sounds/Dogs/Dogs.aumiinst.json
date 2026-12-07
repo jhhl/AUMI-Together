@@ -1,0 +1,103 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Dogs",
+ "metadata": {
+  "version": 1,
+  "name": "Dogs",
+  "uinames": {
+   "default": "Dogs"
+  },
+  "icon": "🐶",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Dog barks"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "percussive"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": false,
+ "midiLow": 60,
+ "midiHigh": 72,
+ "translatesMIDIName": false,
+ "order": 66,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "bark",
+   "file": "bark.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "call and response",
+   "file": "call and response.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "interruption",
+   "file": "interruption.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "little guy",
+   "file": "little guy.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "oh that",
+   "file": "oh that.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "ralph",
+   "file": "ralph.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "rururuh",
+   "file": "rururuh.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "scrappy",
+   "file": "scrappy.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "two barks",
+   "file": "two barks.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "uh ra reh",
+   "file": "uh ra reh.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "wheeze",
+   "file": "wheeze.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "whimper",
+   "file": "whimper.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "hey",
+   "file": "hey.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

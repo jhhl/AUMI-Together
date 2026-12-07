@@ -1,0 +1,178 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Waterphone",
+ "metadata": {
+  "version": 1,
+  "name": "Waterphone",
+  "uinames": {
+   "default": "Waterphone"
+  },
+  "icon": "💦",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Waterphone"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "percussive"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": false,
+ "midiLow": 60,
+ "midiHigh": 87,
+ "translatesMIDIName": false,
+ "order": 68,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "b02",
+   "file": "b02.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "b03",
+   "file": "b03.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "b04",
+   "file": "b04.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "n01",
+   "file": "n01.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "n02",
+   "file": "n02.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "n04",
+   "file": "n04.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "n05",
+   "file": "n05.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "n06",
+   "file": "n06.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "n08",
+   "file": "n08.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "n11",
+   "file": "n11.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "n13",
+   "file": "n13.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "p01",
+   "file": "p01.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "p03",
+   "file": "p03.mp3"
+  },
+  {
+   "id": "s13",
+   "name": "p06",
+   "file": "p06.mp3"
+  },
+  {
+   "id": "s14",
+   "name": "p07",
+   "file": "p07.mp3"
+  },
+  {
+   "id": "s15",
+   "name": "p09",
+   "file": "p09.mp3"
+  },
+  {
+   "id": "s16",
+   "name": "u01",
+   "file": "u01.mp3"
+  },
+  {
+   "id": "s17",
+   "name": "u03",
+   "file": "u03.mp3"
+  },
+  {
+   "id": "s18",
+   "name": "u05",
+   "file": "u05.mp3"
+  },
+  {
+   "id": "s19",
+   "name": "u08",
+   "file": "u08.mp3"
+  },
+  {
+   "id": "s20",
+   "name": "u09",
+   "file": "u09.mp3"
+  },
+  {
+   "id": "s21",
+   "name": "w02",
+   "file": "w02.mp3"
+  },
+  {
+   "id": "s22",
+   "name": "w03",
+   "file": "w03.mp3"
+  },
+  {
+   "id": "s23",
+   "name": "w04",
+   "file": "w04.mp3"
+  },
+  {
+   "id": "s24",
+   "name": "w05",
+   "file": "w05.mp3"
+  },
+  {
+   "id": "s25",
+   "name": "w07",
+   "file": "w07.mp3"
+  },
+  {
+   "id": "s26",
+   "name": "w08",
+   "file": "w08.mp3"
+  },
+  {
+   "id": "s27",
+   "name": "w10",
+   "file": "w10.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

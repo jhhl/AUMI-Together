@@ -1,0 +1,648 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Fifths",
+ "metadata": {
+  "version": 1,
+  "name": "Fifths",
+  "uinames": {
+   "default": "Fifths"
+  },
+  "icon": "🎼",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Looping Fifths"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "melodic"
+  ],
+  "created": "2026-12-06T19:32:55.641Z",
+  "modified": "2026-12-06T19:32:55.641Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": true,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 16,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "036",
+   "file": "036.mp3",
+   "rootNote": 36,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s1",
+   "name": "037",
+   "file": "037.mp3",
+   "rootNote": 37,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s2",
+   "name": "038",
+   "file": "038.mp3",
+   "rootNote": 38,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s3",
+   "name": "039",
+   "file": "039.mp3",
+   "rootNote": 39,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s4",
+   "name": "040",
+   "file": "040.mp3",
+   "rootNote": 40,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s5",
+   "name": "041",
+   "file": "041.mp3",
+   "rootNote": 41,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s6",
+   "name": "042",
+   "file": "042.mp3",
+   "rootNote": 42,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s7",
+   "name": "043",
+   "file": "043.mp3",
+   "rootNote": 43,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s8",
+   "name": "044",
+   "file": "044.mp3",
+   "rootNote": 44,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s9",
+   "name": "045",
+   "file": "045.mp3",
+   "rootNote": 45,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s10",
+   "name": "046",
+   "file": "046.mp3",
+   "rootNote": 46,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s11",
+   "name": "047",
+   "file": "047.mp3",
+   "rootNote": 47,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s12",
+   "name": "048",
+   "file": "048.mp3",
+   "rootNote": 48,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s13",
+   "name": "049",
+   "file": "049.mp3",
+   "rootNote": 49,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s14",
+   "name": "050",
+   "file": "050.mp3",
+   "rootNote": 50,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s15",
+   "name": "051",
+   "file": "051.mp3",
+   "rootNote": 51,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s16",
+   "name": "052",
+   "file": "052.mp3",
+   "rootNote": 52,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s17",
+   "name": "053",
+   "file": "053.mp3",
+   "rootNote": 53,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s18",
+   "name": "054",
+   "file": "054.mp3",
+   "rootNote": 54,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s19",
+   "name": "055",
+   "file": "055.mp3",
+   "rootNote": 55,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s20",
+   "name": "056",
+   "file": "056.mp3",
+   "rootNote": 56,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s21",
+   "name": "057",
+   "file": "057.mp3",
+   "rootNote": 57,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s22",
+   "name": "058",
+   "file": "058.mp3",
+   "rootNote": 58,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s23",
+   "name": "059",
+   "file": "059.mp3",
+   "rootNote": 59,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s24",
+   "name": "060",
+   "file": "060.mp3",
+   "rootNote": 60,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s25",
+   "name": "061",
+   "file": "061.mp3",
+   "rootNote": 61,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s26",
+   "name": "062",
+   "file": "062.mp3",
+   "rootNote": 62,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s27",
+   "name": "063",
+   "file": "063.mp3",
+   "rootNote": 63,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s28",
+   "name": "064",
+   "file": "064.mp3",
+   "rootNote": 64,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s29",
+   "name": "065",
+   "file": "065.mp3",
+   "rootNote": 65,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s30",
+   "name": "066",
+   "file": "066.mp3",
+   "rootNote": 66,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s31",
+   "name": "067",
+   "file": "067.mp3",
+   "rootNote": 67,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s32",
+   "name": "068",
+   "file": "068.mp3",
+   "rootNote": 68,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s33",
+   "name": "069",
+   "file": "069.mp3",
+   "rootNote": 69,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s34",
+   "name": "070",
+   "file": "070.mp3",
+   "rootNote": 70,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s35",
+   "name": "071",
+   "file": "071.mp3",
+   "rootNote": 71,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s36",
+   "name": "072",
+   "file": "072.mp3",
+   "rootNote": 72,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s37",
+   "name": "073",
+   "file": "073.mp3",
+   "rootNote": 73,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s38",
+   "name": "074",
+   "file": "074.mp3",
+   "rootNote": 74,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s39",
+   "name": "075",
+   "file": "075.mp3",
+   "rootNote": 75,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s40",
+   "name": "076",
+   "file": "076.mp3",
+   "rootNote": 76,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s41",
+   "name": "077",
+   "file": "077.mp3",
+   "rootNote": 77,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s42",
+   "name": "078",
+   "file": "078.mp3",
+   "rootNote": 78,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s43",
+   "name": "079",
+   "file": "079.mp3",
+   "rootNote": 79,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s44",
+   "name": "080",
+   "file": "080.mp3",
+   "rootNote": 80,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s45",
+   "name": "081",
+   "file": "081.mp3",
+   "rootNote": 81,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s46",
+   "name": "082",
+   "file": "082.mp3",
+   "rootNote": 82,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s47",
+   "name": "083",
+   "file": "083.mp3",
+   "rootNote": 83,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s48",
+   "name": "084",
+   "file": "084.mp3",
+   "rootNote": 84,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s49",
+   "name": "085",
+   "file": "085.mp3",
+   "rootNote": 85,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s50",
+   "name": "086",
+   "file": "086.mp3",
+   "rootNote": 86,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s51",
+   "name": "087",
+   "file": "087.mp3",
+   "rootNote": 87,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s52",
+   "name": "088",
+   "file": "088.mp3",
+   "rootNote": 88,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s53",
+   "name": "089",
+   "file": "089.mp3",
+   "rootNote": 89,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s54",
+   "name": "090",
+   "file": "090.mp3",
+   "rootNote": 90,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s55",
+   "name": "091",
+   "file": "091.mp3",
+   "rootNote": 91,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s56",
+   "name": "092",
+   "file": "092.mp3",
+   "rootNote": 92,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s57",
+   "name": "093",
+   "file": "093.mp3",
+   "rootNote": 93,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s58",
+   "name": "094",
+   "file": "094.mp3",
+   "rootNote": 94,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s59",
+   "name": "095",
+   "file": "095.mp3",
+   "rootNote": 95,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  },
+  {
+   "id": "s60",
+   "name": "096",
+   "file": "096.mp3",
+   "rootNote": 96,
+   "loop": {
+    "start": 0,
+    "end": 0
+   }
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

@@ -1,0 +1,118 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Widow Jane",
+ "metadata": {
+  "version": 1,
+  "name": "Widow Jane",
+  "uinames": {
+   "default": "Widow Jane"
+  },
+  "icon": "🐦",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: Widow Jane Mine"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 259,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "p0",
+   "file": "p0.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "p1",
+   "file": "p1.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "p15",
+   "file": "p15.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "p2",
+   "file": "p2.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "p3",
+   "file": "p3.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "p4",
+   "file": "p4.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "p5",
+   "file": "p5.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "p6",
+   "file": "p6.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "p7",
+   "file": "p7.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "p8",
+   "file": "p8.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "pnew key 10",
+   "file": "pnew key 10.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "pnew key 11",
+   "file": "pnew key 11.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "pnew key 12",
+   "file": "pnew key 12.mp3"
+  },
+  {
+   "id": "s13",
+   "name": "pnew key 9",
+   "file": "pnew key 9.mp3"
+  },
+  {
+   "id": "s14",
+   "name": "pnew key chiff 13",
+   "file": "pnew key chiff 13.mp3"
+  },
+  {
+   "id": "s15",
+   "name": "pnew key hum 14",
+   "file": "pnew key hum 14.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AUMI Together — prototype</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Tab views, as in AUMI for iOS: Setup / Play AUMI / Instructions -->
+  <section id="view-setup" class="view" role="tabpanel" aria-labelledby="tab-setup" hidden></section>
+
+  <section id="view-play" class="view" role="tabpanel" aria-labelledby="tab-play">
+    <main id="stage" aria-label="Play surface">
+      <video id="video" playsinline muted aria-hidden="true"></video>
+      <canvas id="surface" tabindex="0" aria-label="Sound areas. Move the cursor into an area to play it."></canvas>
+      <div id="status" role="status" aria-live="polite"></div>
+    </main>
+    <nav id="playbuttons" aria-label="Settings screens"></nav>
+  </section>
+
+  <section id="view-help" class="view" role="tabpanel" aria-labelledby="tab-help" hidden>
+    <header class="bar"><h1 id="help-title">Instructions</h1></header>
+    <div class="scroll">
+      <input type="search" id="help-search" placeholder="Search instructions…" aria-label="Search instructions">
+      <div id="help-body"></div>
+    </div>
+  </section>
+
+  <nav id="tabbar" role="tablist" aria-label="AUMI"></nav>
+
+  <!-- Full screens opened from the play screen's buttons (Looks, Instruments, Sounds, Video, Timing) -->
+  <div id="screens"></div>
+
+  <script type="module" src="../src/app.js"></script>
+</body>
+</html>

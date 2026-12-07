@@ -1,0 +1,260 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Tines",
+ "metadata": {
+  "version": 1,
+  "name": "Tines",
+  "uinames": {
+   "default": "Tines"
+  },
+  "icon": "🖇",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Music box tines"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "melodic"
+  ],
+  "created": "2026-12-06T19:32:55.632Z",
+  "modified": "2026-12-06T19:32:55.632Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": true,
+ "midiLow": 60,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 14,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "60",
+   "file": "60.mp3",
+   "rootNote": 60
+  },
+  {
+   "id": "s1",
+   "name": "61",
+   "file": "61.mp3",
+   "rootNote": 61
+  },
+  {
+   "id": "s2",
+   "name": "62",
+   "file": "62.mp3",
+   "rootNote": 62
+  },
+  {
+   "id": "s3",
+   "name": "63",
+   "file": "63.mp3",
+   "rootNote": 63
+  },
+  {
+   "id": "s4",
+   "name": "64",
+   "file": "64.mp3",
+   "rootNote": 64
+  },
+  {
+   "id": "s5",
+   "name": "65",
+   "file": "65.mp3",
+   "rootNote": 65
+  },
+  {
+   "id": "s6",
+   "name": "66",
+   "file": "66.mp3",
+   "rootNote": 66
+  },
+  {
+   "id": "s7",
+   "name": "67",
+   "file": "67.mp3",
+   "rootNote": 67
+  },
+  {
+   "id": "s8",
+   "name": "68",
+   "file": "68.mp3",
+   "rootNote": 68
+  },
+  {
+   "id": "s9",
+   "name": "69",
+   "file": "69.mp3",
+   "rootNote": 69
+  },
+  {
+   "id": "s10",
+   "name": "70",
+   "file": "70.mp3",
+   "rootNote": 70
+  },
+  {
+   "id": "s11",
+   "name": "71",
+   "file": "71.mp3",
+   "rootNote": 71
+  },
+  {
+   "id": "s12",
+   "name": "72",
+   "file": "72.mp3",
+   "rootNote": 72
+  },
+  {
+   "id": "s13",
+   "name": "73",
+   "file": "73.mp3",
+   "rootNote": 73
+  },
+  {
+   "id": "s14",
+   "name": "74",
+   "file": "74.mp3",
+   "rootNote": 74
+  },
+  {
+   "id": "s15",
+   "name": "75",
+   "file": "75.mp3",
+   "rootNote": 75
+  },
+  {
+   "id": "s16",
+   "name": "76",
+   "file": "76.mp3",
+   "rootNote": 76
+  },
+  {
+   "id": "s17",
+   "name": "77",
+   "file": "77.mp3",
+   "rootNote": 77
+  },
+  {
+   "id": "s18",
+   "name": "78",
+   "file": "78.mp3",
+   "rootNote": 78
+  },
+  {
+   "id": "s19",
+   "name": "79",
+   "file": "79.mp3",
+   "rootNote": 79
+  },
+  {
+   "id": "s20",
+   "name": "80",
+   "file": "80.mp3",
+   "rootNote": 80
+  },
+  {
+   "id": "s21",
+   "name": "81",
+   "file": "81.mp3",
+   "rootNote": 81
+  },
+  {
+   "id": "s22",
+   "name": "82",
+   "file": "82.mp3",
+   "rootNote": 82
+  },
+  {
+   "id": "s23",
+   "name": "83",
+   "file": "83.mp3",
+   "rootNote": 83
+  },
+  {
+   "id": "s24",
+   "name": "84",
+   "file": "84.mp3",
+   "rootNote": 84
+  },
+  {
+   "id": "s25",
+   "name": "85",
+   "file": "85.mp3",
+   "rootNote": 85
+  },
+  {
+   "id": "s26",
+   "name": "86",
+   "file": "86.mp3",
+   "rootNote": 86
+  },
+  {
+   "id": "s27",
+   "name": "87",
+   "file": "87.mp3",
+   "rootNote": 87
+  },
+  {
+   "id": "s28",
+   "name": "88",
+   "file": "88.mp3",
+   "rootNote": 88
+  },
+  {
+   "id": "s29",
+   "name": "89",
+   "file": "89.mp3",
+   "rootNote": 89
+  },
+  {
+   "id": "s30",
+   "name": "90",
+   "file": "90.mp3",
+   "rootNote": 90
+  },
+  {
+   "id": "s31",
+   "name": "91",
+   "file": "91.mp3",
+   "rootNote": 91
+  },
+  {
+   "id": "s32",
+   "name": "92",
+   "file": "92.mp3",
+   "rootNote": 92
+  },
+  {
+   "id": "s33",
+   "name": "93",
+   "file": "93.mp3",
+   "rootNote": 93
+  },
+  {
+   "id": "s34",
+   "name": "94",
+   "file": "94.mp3",
+   "rootNote": 94
+  },
+  {
+   "id": "s35",
+   "name": "95",
+   "file": "95.mp3",
+   "rootNote": 95
+  },
+  {
+   "id": "s36",
+   "name": "96",
+   "file": "96.mp3",
+   "rootNote": 96
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

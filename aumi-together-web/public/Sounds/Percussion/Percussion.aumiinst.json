@@ -1,0 +1,118 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Percussion",
+ "metadata": {
+  "version": 1,
+  "name": "Percussion",
+  "uinames": {
+   "default": "Percussion"
+  },
+  "icon": "‼️",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "percussion instruments"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "percussive"
+  ],
+  "created": "2026-12-06T19:32:55.644Z",
+  "modified": "2026-12-06T19:32:55.644Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": false,
+ "midiLow": 60,
+ "midiHigh": 75,
+ "translatesMIDIName": false,
+ "order": 61,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "Bass_Drum",
+   "file": "Bass_Drum.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "Conga",
+   "file": "Conga.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "Cowbell",
+   "file": "Cowbell.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "Cymbal",
+   "file": "Cymbal.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "Glass_Bottle",
+   "file": "Glass_Bottle.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "High_Hat",
+   "file": "High_Hat.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "Mallet_Struck",
+   "file": "Mallet_Struck.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "Metal_Bowl",
+   "file": "Metal_Bowl.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "Pitchfork",
+   "file": "Pitchfork.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "Propane_Tank",
+   "file": "Propane_Tank.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "Sheet_Metal",
+   "file": "Sheet_Metal.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "Snare",
+   "file": "Snare.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "Tamborine_Head",
+   "file": "Tamborine_Head.mp3"
+  },
+  {
+   "id": "s13",
+   "name": "Tape_Measure",
+   "file": "Tape_Measure.mp3"
+  },
+  {
+   "id": "s14",
+   "name": "Vibraslap",
+   "file": "Vibraslap.mp3"
+  },
+  {
+   "id": "s15",
+   "name": "Yard_Rake",
+   "file": "Yard_Rake.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

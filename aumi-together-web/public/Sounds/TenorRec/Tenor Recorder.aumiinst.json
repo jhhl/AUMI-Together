@@ -1,0 +1,170 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Tenor Recorder",
+ "metadata": {
+  "version": 1,
+  "name": "Tenor Recorder",
+  "uinames": {
+   "default": "Tenor Recorder"
+  },
+  "icon": "〰️",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "with cave reverb"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "melodic"
+  ],
+  "created": "2026-12-06T19:32:55.643Z",
+  "modified": "2026-12-06T19:32:55.643Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": true,
+ "midiLow": 48,
+ "midiHigh": 69,
+ "translatesMIDIName": false,
+ "order": 26,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "048",
+   "file": "048.mp3",
+   "rootNote": 48
+  },
+  {
+   "id": "s1",
+   "name": "049",
+   "file": "049.mp3",
+   "rootNote": 49
+  },
+  {
+   "id": "s2",
+   "name": "050",
+   "file": "050.mp3",
+   "rootNote": 50
+  },
+  {
+   "id": "s3",
+   "name": "051",
+   "file": "051.mp3",
+   "rootNote": 51
+  },
+  {
+   "id": "s4",
+   "name": "052",
+   "file": "052.mp3",
+   "rootNote": 52
+  },
+  {
+   "id": "s5",
+   "name": "053",
+   "file": "053.mp3",
+   "rootNote": 53
+  },
+  {
+   "id": "s6",
+   "name": "054",
+   "file": "054.mp3",
+   "rootNote": 54
+  },
+  {
+   "id": "s7",
+   "name": "055",
+   "file": "055.mp3",
+   "rootNote": 55
+  },
+  {
+   "id": "s8",
+   "name": "056",
+   "file": "056.mp3",
+   "rootNote": 56
+  },
+  {
+   "id": "s9",
+   "name": "057",
+   "file": "057.mp3",
+   "rootNote": 57
+  },
+  {
+   "id": "s10",
+   "name": "058",
+   "file": "058.mp3",
+   "rootNote": 58
+  },
+  {
+   "id": "s11",
+   "name": "059",
+   "file": "059.mp3",
+   "rootNote": 59
+  },
+  {
+   "id": "s12",
+   "name": "060",
+   "file": "060.mp3",
+   "rootNote": 60
+  },
+  {
+   "id": "s13",
+   "name": "061",
+   "file": "061.mp3",
+   "rootNote": 61
+  },
+  {
+   "id": "s14",
+   "name": "062",
+   "file": "062.mp3",
+   "rootNote": 62
+  },
+  {
+   "id": "s15",
+   "name": "063",
+   "file": "063.mp3",
+   "rootNote": 63
+  },
+  {
+   "id": "s16",
+   "name": "064",
+   "file": "064.mp3",
+   "rootNote": 64
+  },
+  {
+   "id": "s17",
+   "name": "065",
+   "file": "065.mp3",
+   "rootNote": 65
+  },
+  {
+   "id": "s18",
+   "name": "066",
+   "file": "066.mp3",
+   "rootNote": 66
+  },
+  {
+   "id": "s19",
+   "name": "067",
+   "file": "067.mp3",
+   "rootNote": 67
+  },
+  {
+   "id": "s20",
+   "name": "068",
+   "file": "068.mp3",
+   "rootNote": 68
+  },
+  {
+   "id": "s21",
+   "name": "069",
+   "file": "069.mp3",
+   "rootNote": 69
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

@@ -1,0 +1,188 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Timpani",
+ "metadata": {
+  "version": 1,
+  "name": "Timpani",
+  "uinames": {
+   "default": "Timpani"
+  },
+  "icon": "∞",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Big drums"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "melodic"
+  ],
+  "created": "2026-12-06T19:32:55.643Z",
+  "modified": "2026-12-06T19:32:55.643Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": true,
+ "midiLow": 36,
+ "midiHigh": 60,
+ "translatesMIDIName": false,
+ "order": 23,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "036",
+   "file": "036.mp3",
+   "rootNote": 36
+  },
+  {
+   "id": "s1",
+   "name": "037",
+   "file": "037.mp3",
+   "rootNote": 37
+  },
+  {
+   "id": "s2",
+   "name": "038",
+   "file": "038.mp3",
+   "rootNote": 38
+  },
+  {
+   "id": "s3",
+   "name": "039",
+   "file": "039.mp3",
+   "rootNote": 39
+  },
+  {
+   "id": "s4",
+   "name": "040",
+   "file": "040.mp3",
+   "rootNote": 40
+  },
+  {
+   "id": "s5",
+   "name": "041",
+   "file": "041.mp3",
+   "rootNote": 41
+  },
+  {
+   "id": "s6",
+   "name": "042",
+   "file": "042.mp3",
+   "rootNote": 42
+  },
+  {
+   "id": "s7",
+   "name": "043",
+   "file": "043.mp3",
+   "rootNote": 43
+  },
+  {
+   "id": "s8",
+   "name": "044",
+   "file": "044.mp3",
+   "rootNote": 44
+  },
+  {
+   "id": "s9",
+   "name": "045",
+   "file": "045.mp3",
+   "rootNote": 45
+  },
+  {
+   "id": "s10",
+   "name": "046",
+   "file": "046.mp3",
+   "rootNote": 46
+  },
+  {
+   "id": "s11",
+   "name": "047",
+   "file": "047.mp3",
+   "rootNote": 47
+  },
+  {
+   "id": "s12",
+   "name": "048",
+   "file": "048.mp3",
+   "rootNote": 48
+  },
+  {
+   "id": "s13",
+   "name": "049",
+   "file": "049.mp3",
+   "rootNote": 49
+  },
+  {
+   "id": "s14",
+   "name": "050",
+   "file": "050.mp3",
+   "rootNote": 50
+  },
+  {
+   "id": "s15",
+   "name": "051",
+   "file": "051.mp3",
+   "rootNote": 51
+  },
+  {
+   "id": "s16",
+   "name": "052",
+   "file": "052.mp3",
+   "rootNote": 52
+  },
+  {
+   "id": "s17",
+   "name": "053",
+   "file": "053.mp3",
+   "rootNote": 53
+  },
+  {
+   "id": "s18",
+   "name": "054",
+   "file": "054.mp3",
+   "rootNote": 54
+  },
+  {
+   "id": "s19",
+   "name": "055",
+   "file": "055.mp3",
+   "rootNote": 55
+  },
+  {
+   "id": "s20",
+   "name": "056",
+   "file": "056.mp3",
+   "rootNote": 56
+  },
+  {
+   "id": "s21",
+   "name": "057",
+   "file": "057.mp3",
+   "rootNote": 57
+  },
+  {
+   "id": "s22",
+   "name": "058",
+   "file": "058.mp3",
+   "rootNote": 58
+  },
+  {
+   "id": "s23",
+   "name": "059",
+   "file": "059.mp3",
+   "rootNote": 59
+  },
+  {
+   "id": "s24",
+   "name": "060",
+   "file": "060.mp3",
+   "rootNote": 60
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

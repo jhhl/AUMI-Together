@@ -1,0 +1,68 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Pin Pia",
+ "metadata": {
+  "version": 1,
+  "name": "Pin Pia",
+  "uinames": {
+   "default": "Pin Pia"
+  },
+  "icon": "๑",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: Thai instrument"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 254,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "1",
+   "file": "1.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "2",
+   "file": "2.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "3",
+   "file": "3.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "4",
+   "file": "4.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "5",
+   "file": "5.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "6",
+   "file": "6.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

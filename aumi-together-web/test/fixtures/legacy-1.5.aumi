@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>administrator</key>
+	<string>Pauline &amp; Co</string>
+	<key>assignment</key>
+	<array>
+		<string>Kitten 2</string>
+		<string>Silence</string>
+		<string>Aeow</string>
+	</array>
+	<key>environment</key>
+	<dict>
+		<key>actionType</key><integer>4</integer>
+		<key>backgroundColor</key><string>0.800,0.800,0.000,1.000</string>
+		<key>baseMIDINote</key><integer>48</integer>
+		<key>cNotes</key><integer>2</integer>
+		<key>cameraFrontBack</key><integer>1</integer>
+		<key>cameraPreset</key><integer>1</integer>
+		<key>colorDebug</key><false/>
+		<key>colorMap</key><string>0AF0B0F00</string>
+		<key>cursorColor</key><string>0.800,1.000,0.000,0.750</string>
+		<key>cursorImageName</key><string></string>
+		<key>cursorSize</key><real>70</real>
+		<key>cutoffTime</key><real>0.5</real>
+		<key>dwell</key><real>0.0</real>
+		<key>echos</key><integer>3</integer>
+		<key>features</key><integer>64</integer>
+		<key>guideBorderColor</key><string>0.000,1.000,0.800,0.602</string>
+		<key>guideBorderWidth</key><real>1</real>
+		<key>hideVideo</key><false/>
+		<key>highVelocity</key><real>1</real>
+		<key>instrumentLayout</key><integer>2</integer>
+		<key>layoutLock</key><true/>
+		<key>layoutReverse</key><false/>
+		<key>lowVelocity</key><real>0.15</real>
+		<key>maxNumberOfNotes</key><integer>9</integer>
+		<key>midiChannel</key><integer>0</integer>
+		<key>midiOffDelay</key><real>0.0</real>
+		<key>midiProgram</key><integer>0</integer>
+		<key>minDist</key><integer>4</integer>
+		<key>monophonic</key><integer>1</integer>
+		<key>multiplier</key><real>1</real>
+		<key>name</key><string>Piano Env</string>
+		<key>quantBPM</key><real>96</real>
+		<key>quantSPB</key><real>2</real>
+		<key>recordEventLog</key><true/>
+		<key>recordMovementLog</key><false/>
+		<key>scaleName</key><string>Penta</string>
+		<key>sensitivity</key><real>1.5</real>
+		<key>showFeatures</key><false/>
+		<key>showNames</key><true/>
+		<key>targetRectBorderColor</key><string> 0.7,0.4,0.5,1.0</string>
+		<key>targetRectBorderWidth</key><real>4</real>
+		<key>targetSpanHeight</key><real>0.6</real>
+		<key>targetSpanWidth</key><real>0.9</real>
+		<key>trackerType</key><integer>1</integer>
+		<key>useVelocity</key><true/>
+		<key>version</key><string>1.0</string>
+		<key>volume</key><real>0.8</real>
+		<key>zoom</key><real>2</real>
+	</dict>
+	<key>institution</key>
+	<string>Deep Listening Institute</string>
+	<key>instrumentDIT</key>
+	<integer>1</integer>
+	<key>instrumentName</key>
+	<string>Cats</string>
+	<key>originURL</key>
+	<string></string>
+	<key>program</key>
+	<string>Improv</string>
+	<key>userName</key>
+	<string>Test Player</string>
+	<key>version</key>
+	<string>1.5</string>
+</dict>
+</plist>

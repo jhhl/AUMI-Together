@@ -1,0 +1,118 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Synthy Loops",
+ "metadata": {
+  "version": 1,
+  "name": "Synthy Loops",
+  "uinames": {
+   "default": "Synthy Loops"
+  },
+  "icon": "🎛",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: Electronic"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 255,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "A",
+   "file": "A.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "B",
+   "file": "B.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "C",
+   "file": "C.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "D",
+   "file": "D.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "E",
+   "file": "E.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "F",
+   "file": "F.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "G",
+   "file": "G.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "H",
+   "file": "H.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "I",
+   "file": "I.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "J",
+   "file": "J.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "K",
+   "file": "K.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "L",
+   "file": "L.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "M",
+   "file": "M.mp3"
+  },
+  {
+   "id": "s13",
+   "name": "N",
+   "file": "N.mp3"
+  },
+  {
+   "id": "s14",
+   "name": "O",
+   "file": "O.mp3"
+  },
+  {
+   "id": "s15",
+   "name": "P",
+   "file": "P.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

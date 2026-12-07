@@ -1,0 +1,98 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Fifth Loops",
+ "metadata": {
+  "version": 1,
+  "name": "Fifth Loops",
+  "uinames": {
+   "default": "Fifth Loops"
+  },
+  "icon": "❆",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: sine fifths"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": true,
+ "order": 252,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "060",
+   "file": "060.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "067",
+   "file": "067.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "062",
+   "file": "062.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "069",
+   "file": "069.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "064",
+   "file": "064.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "071",
+   "file": "071.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "066",
+   "file": "066.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "061",
+   "file": "061.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "068",
+   "file": "068.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "063",
+   "file": "063.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "070",
+   "file": "070.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "065",
+   "file": "065.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

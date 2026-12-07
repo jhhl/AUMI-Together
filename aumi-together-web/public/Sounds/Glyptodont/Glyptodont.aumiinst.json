@@ -1,0 +1,83 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Glyptodont",
+ "metadata": {
+  "version": 1,
+  "name": "Glyptodont",
+  "uinames": {
+   "default": "Glyptodont"
+  },
+  "icon": "🐘",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: trash gamelon"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 257,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "bang",
+   "file": "bang.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "bell bottles",
+   "file": "bell bottles.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "bells",
+   "file": "bells.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "ensemble",
+   "file": "ensemble.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "gongs",
+   "file": "gongs.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "march",
+   "file": "march.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "roll",
+   "file": "roll.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "sticks",
+   "file": "sticks.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "tramp",
+   "file": "tramp.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}
