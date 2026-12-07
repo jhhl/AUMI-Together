@@ -4,9 +4,9 @@
 // Environment.h  InstrumentLayout
 export const LAYOUTS = ['vertical', 'horizontal', 'grid', 'circle', 'semicircle']; // AUMI iOS IL_VERTICAL … IL_SEMI
 // Environment.h  PolyphonyType
-export const POLYPHONY = ['poly', 'mono', 'splice', 'whole']; // whole: new (AUMI iOS has the first three)
+export const POLYPHONY = ['poly', 'mono', 'splice']; // AUMI iOS PT_POLY, PT_MONO, PT_SPLICE
 // Trackers.h  TrackerType
-export const TRACKERS = ['motion', 'color', 'face', 'finger', 'distance', 'pose']; // AUMI iOS Trackers.h (POSE_DETECTOR: 2.2.3)
+export const TRACKERS = ['motion', 'color', 'face', 'finger', 'distance', 'pose', 'relative']; // AUMI iOS Trackers.h (POSE_DETECTOR: 2.2.3; RELATIVE: environment 2.0)
 // legacy KLT_TRACKER is "motion"; finger == pointer/touch.
 
 // EventQueue.h ActionSendType (2 was the retired "all" mode)

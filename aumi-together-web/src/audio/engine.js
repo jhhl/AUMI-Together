@@ -2,7 +2,7 @@
 // and plays pool samples through Web Audio. Implements:
 //  - velocity layers + round robin (serial / scramble / random / SFZ seq_position)
 //  - pitch shifting from rootNote (multisample instruments), tune in cents
-//  - poly / mono / splice / whole polyphony (whole: the scheduler waits for sounds to end), cutoff time, attack/release envelopes (AUMI Sings ASR)
+//  - poly / mono / splice polyphony (splice: nothing is cut off; the scheduler waits for sounds to end), cutoff time, attack/release envelopes (AUMI Sings ASR)
 //  - loop ("proximity") instruments: all loops run, gain follows distance to the cursor
 //  - MIDI kind: Web MIDI output when available, otherwise a soft sine fallback voice
 
@@ -87,7 +87,7 @@ export class SoundEngine {
       if (this.ctx.currentTime - requested > 0.35) return end(); // too late to be musical
     }
     if (buffer === SILENCE) return end();
-    if ((this.opts.polyphony === 'mono' || this.opts.polyphony === 'splice') && !info.chord) this.#stopAll(this.opts.polyphony === 'splice' ? 0.12 : 0.03);
+    if (this.opts.polyphony === 'mono' && !info.chord) this.#stopAll(0.03);
     const v = this.#voice(slot, entry, buffer, vel, end);
     if (info.duration && v?.sustain) setTimeout(() => this.#release(v), info.duration * 1000);
   }

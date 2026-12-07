@@ -5,12 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 import { parsePlist, writeXmlPlist } from '../src/formats/plist.js';
 import {
-  parseSetup, writeLegacySetup, writeSetupJSON, legacyColorToCss, cssColorToLegacy, parseColorMap, colorMapToString,
+  parseSetup, writeLegacySetup, writeSetupJSON, defaultSetup, legacyColorToCss, cssColorToLegacy, parseColorMap, colorMapToString,
 } from '../src/formats/aumiSetup.js';
 import { readArchive, archiveKind } from '../src/formats/archive.js';
 import { readAumiInst, harvestUserInstruments, instrumentsFromLegacyPlist } from '../src/formats/aumiInst.js';
 import { toInstrumentFile, readInstrumentFile, summarize, encodePath } from '../src/formats/instrumentFile.js';
-import { relativeOf, canBeRelative } from '../src/model/instrument.js';
 import { sfzToInstrument, sfzNote } from '../src/formats/sfz.js';
 import { parseSoundFont, soundFontPresetToInstrument } from '../src/formats/soundfont.js';
 import { parseExs, exsToInstrument } from '../src/formats/exs.js';
@@ -104,8 +103,6 @@ for (const [file, kind] of [['Frogs.aumiinst', 'gzip'], ['Frogs-finder.aumiinst'
     const { instruments, files, warnings } = await readAumiInst(bytes, { fileName: file });
     const byKind = Object.fromEntries(instruments.map((i) => [`${i.metadata.name}/${i.dit}`, i]));
     assert.deepEqual(Object.keys(byKind).sort(), ['Frogs/user-loop', 'Frogs/user-melodic', 'Frogs/user-percussive']);
-    assert.ok(canBeRelative(byKind['Frogs/user-percussive']), 'relative version is derived at run time');
-    assert.equal(relativeOf(byKind['Frogs/user-percussive']).dit, 'user-relative');
     const mel = byKind['Frogs/user-melodic'];
     assert.equal(mel.midiLow, 60);
     assert.equal(mel.midiHigh, 62);
@@ -313,4 +310,36 @@ test('exs (experimental): zones and external sample references', () => {
   assert.deepEqual(instrument.pool[0].velRange, [1, 100]);
   assert.equal(instrument.pool[0].tune, -10);
   assert.ok(Math.abs(instrument.pool[0].loop.end - 0.1) < 1e-9);
+});
+
+test('AUMI iOS 1.x "REL" relative instruments migrate to 2.0: the instrument + the Relative tracker', () => {
+  const { setup, warnings } = parseSetup(writeXmlPlist({ version: '1.5', instrumentName: 'Frogs REL', instrumentDIT: 8, environment: { version: '1.2', trackerType: 0 } }));
+  assert.deepEqual(warnings, []);
+  assert.equal(setup.environmentVersion, '2.0');
+  assert.equal(setup.instrument.name, 'Frogs');
+  assert.equal(setup.tracker.type, 'relative');
+  assert.deepEqual([setup.camera.brightness, setup.camera.contrast], [1, 1], 'defaults');
+  // an older AUMI Together setup that chose a ⇔ instrument
+  const web = defaultSetup(); web.instrument = { ...web.instrument, name: 'Piano REL', dit: 'relative' }; delete web.camera.brightness;
+  const old = parseSetup(writeSetupJSON(web)).setup;
+  assert.deepEqual([old.instrument.name, old.tracker.type, old.camera.brightness], ['Piano', 'relative', 1]);
+});
+
+test('setups AUMI Together writes for iOS have environment 2.0, with Relative as tracker 6', () => {
+  const s = defaultSetup();
+  Object.assign(s.instrument, { name: 'Frogs', dit: 'user-percussive' });
+  s.tracker.type = 'relative'; s.tracker.params.returnTime = 0.7;
+  Object.assign(s.camera, { brightness: 1.4, contrast: 0.8 });
+  const dict = parsePlist(writeLegacySetup(s));
+  assert.equal(dict.version, '1.5', 'the outer Setup.m version AUMI iOS accepts');
+  const e = dict.environment;
+  assert.deepEqual([e.version, e.trackerType, e.relativeReturnTime, e.brightness, e.contrast], ['2.0', 6, 0.7, 1.4, 0.8]);
+  assert.deepEqual([dict.instrumentName, dict.instrumentDIT], ['Frogs', 6], 'no REL instrument');
+  const back = parseSetup(writeLegacySetup(s));
+  assert.deepEqual(back.warnings, []);
+  const b = back.setup;
+  assert.deepEqual([b.tracker.type, b.tracker.params.returnTime, b.camera.brightness, b.camera.contrast, b.instrument.name, b.instrument.dit],
+    ['relative', 0.7, 1.4, 0.8, 'Frogs', 'user-percussive']);
+  s.tracker.type = 'pointer';
+  assert.equal(parsePlist(writeLegacySetup(s)).environment.trackerType, 3, 'Touch is finger');
 });

@@ -158,7 +158,7 @@ export function layoutQuads(n, { macro = 'vertical', reverse = false, gap = 0.05
   return quads;
 }
 
-/** Relative instruments: 4 areas around the center (up, right, down, left). */
+/** Relative tracker: 4 areas around the center (up, right, down, left), as AUMI iOS REL instruments. */
 export function relativeQuads() {
   const s = 0.25;
   return [[0.5, 0.25], [0.75, 0.5], [0.5, 0.75], [0.25, 0.5]].map(([cx, cy]) => rectQuad(cx - s / 2, cy - s / 2, s, s));
@@ -190,7 +190,7 @@ export function quadInfo(quad) {
 
 /** Build screen areas for a list of slots. */
 export function buildAreas(slots, setup, inst) {
-  const quads = inst?.kind === 'relative'
+  const quads = setup.tracker?.type === 'relative' && inst?.kind !== 'loop' && slots.length <= 4 // Relative tracker
     ? relativeQuads()
     : layoutQuads(slots.length, { macro: inst?.kind === 'loop' ? 'circle' : setup.layout.macro, reverse: setup.layout.reverse, gap: setup.layout.gap ?? 0.05 });
   return slots.map((slot, i) => {

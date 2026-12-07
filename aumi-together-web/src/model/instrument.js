@@ -8,7 +8,7 @@
 //
 // {
 //   type: 'aumi.instrument', formatVersion: 1, id, metadata,
-//   kind: 'sampler' | 'loop' | 'relative' | 'midi',
+//   kind: 'sampler' | 'loop' | 'midi'  ('relative' from old AUMI plists plays as a sampler),
 //   scalable,            // melodic: slots follow a scale from a base note
 //   user,                // user-supplied (affects DIT / icon)
 //   dit,                 // derived type id: 'melodic' | 'user-percussive' | ...
@@ -72,27 +72,8 @@ export function isMultisample(inst) {
   return inst.pool.some((p) => p.keyRange);
 }
 
-/** Make the ⇔ "REL" relative variants AUMI builds for samplers with more than 3 files. */
+/** AUMI iOS names its relative (⇔) instruments "<name> REL"; here that is the Relative tracker. */
 export const REL_SUFFIX = ' REL';
-/** AUMI only offers a relative (⇔) version of plain samplers with more than 3 sounds. */
-export const canBeRelative = (i) => i.kind === 'sampler' && (i.count ?? i.pool.length) > 3 && !(i.multisample ?? isMultisample(i));
-
-/** The relative (⇔) play mode of a sampler. Relatives are derived at run time, never stored. */
-export function relativeOf(i) {
-  return makeInstrument({
-    id: `${i.id}~rel`,
-    kind: 'relative',
-    user: i.user,
-    scalable: false,
-    translatesMIDIName: i.scalable,
-    midiLow: i.midiLow,
-    midiHigh: i.midiHigh,
-    order: i.order + 300,
-    pool: i.pool,
-    metadata: { ...i.metadata, name: i.metadata.name + REL_SUFFIX, uinames: { default: i.metadata.name + REL_SUFFIX } },
-    source: { ...i.source, derivedFrom: i.id },
-  });
-}
 
 export const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 /** AUMI naming: 36 -> "C2", 60 -> "C4" */

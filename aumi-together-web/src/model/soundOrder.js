@@ -1,5 +1,6 @@
 // Sound order: instrument + setup -> ordered list of slots (wiki: SoundSlot object).
-// Ports AUMISynth.m -configAsSampler / -configAsProximity / -configAsRelative / -configAsMIDI.
+// Ports AUMISynth.m -configAsSampler / -configAsProximity / -configAsMIDI. The Relative tracker
+// (AUMI iOS -configAsRelative, the "REL" instruments) plays the first 4 of any non-loop instrument.
 //
 // Slot: { index, midi_note, uiname, sources: [poolId], round_robin, volume, pan, blank }
 //   round_robin: 0 first only, 1 serial, 2 scramble (no repeats until all used), 3 random
@@ -23,10 +24,18 @@ function blank(index) {
  * @returns {object[]} slots
  */
 export function buildSlots(inst, setup, random = Math.random) {
-  const maxNotes = Math.max(1, setup.scale.maxNotes | 0);
+  if (!usesRelative(setup, inst)) return instrumentSlots(inst, setup, Math.max(1, setup.scale.maxNotes | 0), random);
+  // Relative tracker: the first 4 sounds (in sound order) for up, right, down, left
+  return instrumentSlots(inst, setup, Math.max(RELATIVE_COUNT, setup.scale.maxNotes | 0), random)
+    .filter((sl) => !sl.blank).slice(0, RELATIVE_COUNT).map((sl, index) => ({ ...sl, index }));
+}
+
+/** True when the Relative tracker's four areas replace the layout (loops keep their circle). */
+export const usesRelative = (setup, inst) => setup?.tracker?.type === 'relative' && inst?.kind !== 'loop';
+
+function instrumentSlots(inst, setup, maxNotes, random) {
   switch (inst.kind) {
     case 'loop': return proximitySlots(inst, setup, maxNotes);
-    case 'relative': return relativeSlots(inst, setup);
     case 'midi': return scaleSlots(inst, setup, maxNotes, () => [], random);
     default:
       if (inst.scalable) {
@@ -35,10 +44,18 @@ export function buildSlots(inst, setup, random = Math.random) {
           // the engine picks by velocity and sequence position at play time
           return scaleSlots(inst, setup, maxNotes, (note) => regionsFor(inst, note, -1).map((p) => p.id), random);
         }
+        // AUMI -configAsSampler: the sound order (assignment) is the file list, indexed by
+        // note − midiLow, so reordering changes which sound each scale note plays
+        const pool = orderedPool(inst, setup.instrument.assignment);
+        const byNote = (note) => pool[note - inst.midiLow];
         return scaleSlots(inst, setup, maxNotes, (note) => {
-          const p = inst.pool[note - inst.midiLow];
+          const p = byNote(note);
+          if (p?.src?.silence) return null;
           return p ? [p.id] : [];
-        }, random);
+        }, random, {
+          midiHigh: Math.max(inst.midiHigh, inst.midiLow + pool.length - 1), // longer with copies or silences
+          label: pool === inst.pool ? null : (note) => { const p = byNote(note); return p?.rootNote !== undefined ? midiNoteName(p.rootNote) : labelFor(inst, p?.name ?? ''); },
+        });
       }
       return percussiveSlots(inst, setup, maxNotes);
   }
@@ -114,22 +131,11 @@ function proximitySlots(inst, setup, maxNotes) {
   }));
 }
 
-function relativeSlots(inst, setup) {
-  const pool = orderedPool(inst, setup.instrument.assignment);
-  if (pool.length < RELATIVE_COUNT) return [];
-  return pool.slice(0, RELATIVE_COUNT).map((p, index) => ({
-    index, midi_note: index,
-    uiname: labelFor(inst, p.name),
-    sources: [p.id], round_robin: 0, volume: 1, pan: 0, blank: false,
-  }));
-}
-
 /** Melodic & MIDI: walk the scale from the base note (see -configAsSampler:). */
-function scaleSlots(inst, setup, maxNotes, sourcesFor, random) {
+function scaleSlots(inst, setup, maxNotes, sourcesFor, random, { midiHigh = inst.midiHigh, label = null } = {}) {
   const scale = scaleNamed(setup.scale.name);
   const { pattern, start } = scaleIntervals(scale, random);
   const midiLow = inst.midiLow;
-  const midiHigh = inst.midiHigh;
   let nx = Math.min((setup.scale.baseNote | 0) + (start ?? 0), midiHigh);
   if (scale.modal) while (nx < midiLow) nx += 12;
   let topNote = inst.kind === 'midi' ? Math.min(96, nx + scale.range, midiHigh) : 96;
@@ -141,10 +147,13 @@ function scaleSlots(inst, setup, maxNotes, sourcesFor, random) {
     if (nx >= midiLow && nx <= midiHigh) {
       if (!topSet) { topNote = Math.min(nx + scale.range, midiHigh); topSet = true; }
       const sources = sourcesFor(nx);
-      if (inst.kind !== 'midi' && !sources.length) slots.push(blank(slots.length));
+      if (sources === null) {
+        // a Silence in the sound order: an area that plays nothing
+        slots.push({ index: slots.length, midi_note: nx, uiname: '', sources: [], round_robin: 0, volume: 1, pan: 0, blank: false, silence: true });
+      } else if (inst.kind !== 'midi' && !sources.length) slots.push(blank(slots.length));
       else {
         slots.push({
-          index: slots.length, midi_note: nx, uiname: midiNoteName(nx), sources,
+          index: slots.length, midi_note: nx, uiname: label ? label(nx) : midiNoteName(nx), sources,
           round_robin: sources.length > 1 ? 1 : 0, volume: 1, pan: 0, blank: false,
         });
       }

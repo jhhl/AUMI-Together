@@ -6,7 +6,7 @@ import { makeInstrument, midiNoteName } from '../src/model/instrument.js';
 import { buildSlots } from '../src/model/soundOrder.js';
 import { layoutQuads, buildAreas, hitTest, pointInQuad, LAYOUT_MACROS } from '../src/model/layout.js';
 import { SampleCache, SILENCE } from '../src/audio/sampleCache.js';
-import { MotionTracker, ColorTracker, biggestBlob } from '../src/trackers/trackers.js';
+import { MotionTracker, ColorTracker, RelativeTracker, biggestBlob, makeTracker } from '../src/trackers/trackers.js';
 import { rgbToCode, C8_TO_CODE } from '../src/trackers/rgb4.js';
 import { querySortItems } from '../src/ui/searchList.js';
 
@@ -155,7 +155,7 @@ test('color tracker range widens the match; distance mode maps area to height', 
   const dist = new ColorTracker({ colorCodes: near.codes(), colorRange: 4, distance: true });
   const big = dist.process(f).objects[0].y;
   const small = dist.process(frame(40, 30, (x, y) => (x < 6 && y < 6 ? [200, 30, 30] : [30, 30, 30]))).objects[0].y;
-  assert.ok(big < small, 'bigger (nearer) is higher on the screen');
+  assert.ok(big > small, 'bigger (nearer) is lower on the screen (AUMI)');
 });
 
 test('color tracker learns a color and finds its centroid', () => {
@@ -270,4 +270,46 @@ test('shift-click: the clicked point is a corner of the centered span (macCataly
   s = spanFromCorner(0.1, 0.8); near(s.w, 0.8); near(s.h, 0.6);
   s = spanFromCorner(0.5, 0.5); near(s.w, 0.02); near(s.h, 0.02);
   s = spanFromCorner(-1, 2); near(s.w, 1); near(s.h, 1);
+});
+
+test('melodic instruments can be reordered: the order is indexed by note − lowest note (AUMI)', () => {
+  const names = piano.pool.map((p) => p.name);
+  const swapped = [...names]; [swapped[24], swapped[26]] = [swapped[26], swapped[24]]; // C4 ↔ D4
+  swapped.splice(28, 0, 'Silence'); // E4's place becomes a silence; the rest move up one
+  const slots = buildSlots(piano, setupWith({ scale: { name: 'Major', baseNote: 60, maxNotes: 4 }, instrument: { assignment: swapped } }));
+  assert.deepEqual(slots.map((s) => s.midi_note), [60, 62, 64, 65]);
+  assert.deepEqual(slots.map((s) => s.sources[0] ?? null), ['s26', 's24', null, 's28']);
+  assert.equal(slots[0].uiname, 'D4'); // labelled with the sound it plays
+  assert.equal(slots[2].silence, true);
+});
+
+test('Relative tracker: the first 4 sounds go up, right, down, left around the center (any non-loop instrument)', () => {
+  const s = setupWith({ scale: { maxNotes: 9 } });
+  s.tracker.type = 'relative';
+  const slots = buildSlots(piano, s);
+  assert.deepEqual(slots.map((x) => x.uiname), ['C4', 'C♯4', 'D4', 'E♭4']);
+  assert.deepEqual(slots.map((x) => x.index), [0, 1, 2, 3]);
+  const areas = buildAreas(slots, s, piano);
+  assert.equal(hitTest(areas, 0.5, 0.5), null, 'nothing in the middle');
+  const [up, right, down, left] = areas.map((a) => a.center);
+  assert.ok(up.y < 0.5 && down.y > 0.5 && right.x > 0.5 && left.x < 0.5 && up.x === 0.5 && right.y === 0.5);
+  for (const a of areas) assert.equal(hitTest(areas, a.center.x, a.center.y)?.index, a.index);
+  s.tracker.type = 'motion';
+  assert.equal(buildSlots(piano, s).length, 9);
+});
+
+test('Relative tracker: with no motion the cursor glides back to the center over the return time', () => {
+  const t = makeTracker('relative', { returnTime: 0.4 });
+  assert.ok(t instanceof RelativeTracker);
+  const w = 64; const h = 48; const data = new Uint8ClampedArray(w * h * 4).fill(128); // a still, plain picture
+  t.process({ data, width: w, height: h, time: 0 });
+  t.cursor = { x: 0.9, y: 0.3 };
+  const at = (time) => t.process({ data, width: w, height: h, time }).objects[0];
+  const a = at(100); // glide starts
+  assert.ok(a.x > 0.89 && a.y < 0.31, 'starts where the cursor was');
+  const b = at(300);
+  assert.ok(b.x < 0.9 && b.x > 0.5 && b.y > 0.3 && b.y < 0.5, 'part way');
+  const c = at(500);
+  assert.deepEqual([c.x, c.y], [0.5, 0.5], 'back in the middle after 0.4 s');
+  assert.equal(at(600), undefined, 'then still');
 });

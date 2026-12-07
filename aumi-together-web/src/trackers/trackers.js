@@ -19,9 +19,12 @@ export const TRACKER_INFO = [
   { id: 'color', title: 'Color', icon: '🎨', alt: 'Cursor follows a chosen color', legacy: 'color',
     options: ['colorRange', 'showFeatures', 'colorClear'],
     help: 'Puts the cursor in the middle of the biggest patch of the tracked color (other patches of it are ignored). Double-click (double-tap) the video on a colored object to add its color; do it again to add more shades. A bright sticker on a glove, hat or stick works well. Colors are stored as in AUMI iOS, so old setups keep their colors.' },
-  { id: 'distance', title: 'Distance', icon: '↕️', alt: 'Color tracker where nearer moves the cursor up', legacy: 'distance',
+  { id: 'distance', title: 'Distance', icon: '↕️', alt: 'Color tracker where nearer moves the cursor down', legacy: 'distance',
     options: ['colorRange', 'showFeatures', 'colorClear'],
-    help: 'Like Color, but up and down come from how big the colored area looks: move the object toward the camera to go up, away to go down. Left and right work as usual.' },
+    help: 'Like Color, but up and down come from how big the colored area looks: move the object toward the camera to go down, away to go up (as in AUMI iOS). Left and right work as usual.' },
+  { id: 'relative', title: 'Relative', icon: '⇔', alt: 'Motion picks one of four sounds around the center; stillness brings the cursor back', legacy: 'motion',
+    options: ['multiplier', 'smoothing', 'features', 'minDist', 'sensitivity', 'returnTime', 'showFeatures'],
+    help: 'The Motion tracker with four sound areas around the center: up, right, down and left (the first four sounds of the instrument, in its sound order). Moving pushes the cursor out from the center into an area. When the motion drops below a small limit, the cursor glides back to the middle over the return time, so you can see it reset. (AUMI iOS "REL" instruments.)' },
   { id: 'pointer', title: 'Touch', icon: '👆', alt: 'Play with a finger, mouse or head-pointer', legacy: 'finger',
     options: [],
     help: 'The cursor follows your finger, mouse or any pointing device. No video is used; the background color is shown. (AUMI "finger" tracker.)' },
@@ -35,6 +38,7 @@ export const TRACKER_RANGES = {
   multiplier: { min: 1, max: 4, step: 0.1 },
   smoothing: { min: 0, max: 0.95, step: 0.05 },
   colorRange: { min: 1, max: 8, step: 1 },
+  returnTime: { min: 0.1, max: 1, step: 0.05 }, // seconds (Relative tracker)
 };
 
 const toGray = (data, n) => {
@@ -159,6 +163,41 @@ export class MotionTracker {
   }
 }
 
+// ---------------------------------------------------------------- relative
+
+/**
+ * Motion tracking for the four relative areas: motion pushes the cursor out from the center.
+ * When the cursor's speed drops below `stillLimit` (screen fraction per frame) it glides back
+ * to the center over `returnTime` seconds (eased, so the reset is visible). New motion stops the glide.
+ */
+export class RelativeTracker extends MotionTracker {
+  configure({ returnTime = 0.4, stillLimit = 0.002, ...rest } = {}) {
+    super.configure(rest);
+    this.returnTime = Math.max(0.1, Math.min(1, Number(returnTime) || 0.4));
+    this.stillLimit = stillLimit;
+  }
+  reset() { super.reset(); this.glide = null; }
+
+  process(frame) {
+    const r = super.process(frame);
+    const time = frame.time ?? 0;
+    if (Math.hypot(this.vel.x, this.vel.y) >= this.stillLimit) { this.glide = null; return r; }
+    const c = this.cursor;
+    if (c.x === 0.5 && c.y === 0.5) { this.glide = null; return { objects: [], debug: r.debug }; }
+    if (!this.glide) this.glide = { from: { ...c }, start: time };
+    const k = Math.max(0, Math.min(1, (time - this.glide.start) / (this.returnTime * 1000)));
+    const e = k * k * (3 - 2 * k);
+    const { from } = this.glide;
+    const x = k >= 1 ? 0.5 : from.x + (0.5 - from.x) * e;
+    const y = k >= 1 ? 0.5 : from.y + (0.5 - from.y) * e;
+    const dx = x - c.x; const dy = y - c.y;
+    this.cursor = { x, y };
+    this.edgeSince = null;
+    if (k >= 1) this.glide = null;
+    return { objects: [{ id: 0, x, y, dx, dy, size: 0, confidence: 0, time }], debug: r.debug };
+  }
+}
+
 // ---------------------------------------------------------------- color
 
 export class ColorTracker {
@@ -210,8 +249,10 @@ export class ColorTracker {
     // (-tagAreas: / -biggestAreaOfThatColor:), not the average of every matching pixel
     const blob = biggestBlob(mask, width, height);
     const x = (blob.minX + blob.maxX + 1) / 2 / width;
-    // Distance tracker: a bigger patch (nearer the camera) puts the cursor higher
-    const y = this.distance ? 1 - Math.min(1, Math.sqrt(blob.count / n) * 2.5) : (blob.minY + blob.maxY + 1) / 2 / height;
+    // Distance tracker (AUMI ColorTracker closeness): the bigger the patch looks (the nearer the
+    // camera), the lower the cursor: y = sqrt(diagonal of its box / diagonal of the frame)
+    const bw = (blob.maxX - blob.minX + 1) / width; const bh = (blob.maxY - blob.minY + 1) / height;
+    const y = this.distance ? Math.sqrt(Math.sqrt(bw * bw + bh * bh) / Math.SQRT2) : (blob.minY + blob.maxY + 1) / 2 / height;
     const prev = this.last ?? { x, y };
     this.last = { x, y };
     return {
@@ -295,6 +336,7 @@ export class FaceTracker {
 export function makeTracker(type, params) {
   switch (type) {
     case 'motion': return new MotionTracker(params);
+    case 'relative': return new RelativeTracker(params);
     case 'color': return new ColorTracker({ ...params, distance: false });
     case 'distance': return new ColorTracker({ ...params, distance: true });
     case 'face': return new FaceTracker(params);

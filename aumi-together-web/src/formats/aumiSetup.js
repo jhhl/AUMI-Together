@@ -10,8 +10,11 @@
 // Environment 1.2 added the pose tracker's pose_learning_sensitivity, pose_matching_sensitivity
 // and pose_enhance. AUMI iOS ignores an environment whose version it doesn't know (it uses defaults).
 //
-// AUMI Together's own setups are JSON, { type:"aumi.setup", environmentVersion:"2.0", ... }:
-// ENVIRONMENT_VERSION 2.0, because they are very different from AUMI iOS environments.
+// AUMI Together's own setups are JSON, { type:"aumi.setup", environmentVersion:"2.0", ... }.
+// Environment 2.0 is also what AUMI Together writes for AUMI iOS (which is moving to 2.0): the
+// Relative tracker is trackerType 6 (it replaces the "<name> REL" relative instruments), and it adds
+// brightness, contrast and relativeReturnTime. The outer setup version stays 1.5 (Setup.m accepts
+// only 1.0–1.5). Older setups are migrated to 2.0 on reading (migrateToV2).
 // AUMI Together setups are JSON (wiki: "Setup object"). Both are normalized to the
 // same Setup structure by parseSetup().
 
@@ -19,6 +22,7 @@ import { chordFromLegacy, chordToLegacy, ARP_ORDERS, ARP_DIVISIONS, TIMING_STYLE
 import { parsePlist, plistKind, writeXmlPlist } from './plist.js';
 import { toText } from './bytes.js';
 import { makeMetadata } from '../model/metadata.js';
+import { REL_SUFFIX } from '../model/instrument.js';
 import { LAYOUT_MACROS, RETIRED_LAYOUTS } from '../model/layout.js';
 import {
   LAYOUTS, POLYPHONY, TRACKERS, ACTIONS, CHORDS, DITS, enumValue, enumIndex,
@@ -26,11 +30,10 @@ import {
 
 export const SETUP_TYPE = 'aumi.setup';
 export const SETUP_FORMAT_VERSION = 1;
-/** AUMI Together's environment version (AUMI iOS rel2.2.3 is at 1.2). */
+/** AUMI Together's environment version, written in every setup it makes (AUMI iOS rel2.2.3 is at 1.2). */
 export const ENVIRONMENT_VERSION = '2.0';
-/** Environment versions of AUMI iOS that can be read, and the one written for it. */
-export const IOS_ENVIRONMENT_VERSIONS = ['1.0', '1.1', '1.2'];
-const IOS_ENVIRONMENT_VERSION = '1.2';
+/** Plist environment versions that can be read (AUMI iOS 1.x, and 2.0 as AUMI Together writes it). */
+export const IOS_ENVIRONMENT_VERSIONS = ['1.0', '1.1', '1.2', '2.0'];
 /** AUMI iOS PoseDetector.h defaults. */
 export const POSE_DEFAULTS = Object.freeze({ learning: 0.05, matching: 0.15, enhance: false });
 const LEGACY_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'];
@@ -131,7 +134,7 @@ export function makeSafe(setup) {
   if (!TIMING_STYLES.some((x) => x.id === t.action)) t.action = 'now';
   t.bpm = clamp(t.bpm, 20, 300, 120);
   t.spb = Math.round(clamp(t.spb, 1, 8, 1));
-  t.echos = Math.round(clamp(t.echos, 1, 32, 1));
+  t.echos = Math.round(clamp(t.echos, 1, 33, 1)); // 33 = ∞
   t.chordNotes = Array.isArray(t.chordNotes)
     ? [...new Set(t.chordNotes.map(Number).filter((n) => Number.isInteger(n) && n >= 2 && n <= 12))].sort((a, b) => a - b)
     : [];
@@ -142,11 +145,32 @@ export function makeSafe(setup) {
     order: ARP_ORDERS.some((o) => o.id === a.order) ? a.order : 'up',
   };
   t.whole = Boolean(t.whole);
+  if (t.polyphony === 'whole') t.polyphony = 'splice'; // the web's old "Monophonic whole" is now splice, as in AUMI iOS
+  if (!['poly', 'mono', 'splice'].includes(t.polyphony)) t.polyphony = 'poly';
 
   // layouts that are no longer offered (ring, spiral) open as their replacement
   const l = (setup.layout ??= {});
   l.macro = RETIRED_LAYOUTS[l.macro] ?? l.macro;
   if (!LAYOUT_MACROS.some((m) => m.id === l.macro)) l.macro = 'vertical';
+  return setup;
+}
+
+/**
+ * Bring a setup from before environment 2.0 up to 2.0 (AUMI iOS 1.x plists, and AUMI Together
+ * setups saved before the Relative tracker): camera brightness and contrast get their defaults,
+ * and an AUMI "<name> REL" relative instrument becomes the instrument itself + the Relative tracker.
+ */
+export function migrateToV2(setup) {
+  const c = (setup.camera ??= {});
+  c.brightness ??= 1;
+  c.contrast ??= 1;
+  const ins = setup.instrument;
+  if (ins && ((typeof ins.name === 'string' && ins.name.endsWith(REL_SUFFIX)) || /relative$/.test(ins.dit ?? ''))) {
+    if (ins.name?.endsWith(REL_SUFFIX)) ins.name = ins.name.slice(0, -REL_SUFFIX.length);
+    ins.dit = null; // melodic or percussive: found by name
+    (setup.tracker ??= { params: {} }).type = 'relative';
+  }
+  setup.environmentVersion = ENVIRONMENT_VERSION;
   return setup;
 }
 
@@ -208,8 +232,9 @@ export function legacyToSetup(dict, fileName = '') {
     warnings.push(`Unknown environment version "${envVersion}"; using AUMI defaults for the environment.`);
     envIn = {};
   }
-  const env11 = Boolean(dict.environment) && ['1.1', '1.2'].includes(envVersion); // 1.1 camera fields and later
-  const env12 = Boolean(dict.environment) && envVersion === '1.2';
+  const env11 = Boolean(dict.environment) && ['1.1', '1.2', '2.0'].includes(envVersion); // 1.1 camera fields and later
+  const env20 = Boolean(dict.environment) && envVersion === '2.0';
+  const env12 = Boolean(dict.environment) && (envVersion === '1.2' || env20);
   const E = { ...LEGACY_ENV_DEFAULTS, ...envIn };
   if (num(E.midiOffDelay, 0) === 0) E.midiOffDelay = 0.2; // Environment.m does this too
 
@@ -275,6 +300,7 @@ export function legacyToSetup(dict, fileName = '') {
         // how gently the motion tracker's cursor follows motion (0 = not at all); AUMI 1.1 "smooth"
         smoothing: env11 && E.smooth !== undefined ? Math.min(0.95, Math.max(0, num(E.smooth, 0))) : 0.3,
         colorRange: 4, // new: how close a color must be to a tracked color (1–8)
+        returnTime: env20 ? Math.min(1, Math.max(0.1, num(E.relativeReturnTime, 0.4))) : 0.4, // Relative tracker, seconds
         // AUMI iOS pose tracker (environment 1.2); kept for setups, not used here yet. 0 means default.
         pose: {
           learning: env12 && num(E.pose_learning_sensitivity, 0) ? num(E.pose_learning_sensitivity, 0) : POSE_DEFAULTS.learning,
@@ -293,14 +319,14 @@ export function legacyToSetup(dict, fileName = '') {
       hideVideo: bool(E.hideVideo),
       rotate: env11 && num(E.cameraRotation, 0) === 1 ? 180 : 0, // 0, 90, 180, 270 (AUMI 1.1: 0 or 180)
       mirror: env11 ? num(E.cameraMirror, 0) === 0 : num(E.cameraFrontBack, 0) === 0, // 1.0: front camera only
-      brightness: 1, // new
-      contrast: 1, // new
+      brightness: env20 ? num(E.brightness, 1) : 1, // environment 2.0
+      contrast: env20 ? num(E.contrast, 1) : 1, // environment 2.0
     },
     timing: {
       action: enumValue(ACTIONS, num(E.actionType, 0), 'now'),
       bpm: num(E.quantBPM, 120),
       spb: num(E.quantSPB, 1),
-      echos: Math.max(1, num(E.echos, 1)),
+      echos: num(E.echos, 1) > 32 ? 33 : Math.max(1, num(E.echos, 1)), // AUMI ∞ = INFINITE_ECHOS (256) → 33
       chord: enumValue(CHORDS, Math.max(0, num(E.cNotes, 0)), 'none'),
       // new: chord as toggles of scale degrees 2–12 (relative to the scale), and an arpeggiator
       ...chordFromLegacy(enumValue(CHORDS, Math.max(0, num(E.cNotes, 0)), 'none')),
@@ -335,6 +361,7 @@ export function legacyToSetup(dict, fileName = '') {
     warnings.push('The Pose tracker (AUMI iOS 2.2.3) is not in AUMI Together yet; using the Motion tracker. Its pose settings are kept.');
     setup.tracker.type = 'motion';
   }
+  if (!env20) migrateToV2(setup); // AUMI iOS 1.x
   return { setup: makeSafe(setup), warnings, legacy: dict };
 }
 
@@ -347,7 +374,9 @@ export function normalizeSetup(obj) {
     for (const k of Object.keys(b ?? {})) out[k] = merge(a[k], b[k]);
     return out;
   };
-  return makeSafe(merge(d, obj));
+  // AUMI Together setups saved before the Relative tracker may name a "<name> REL" instrument;
+  // migrating is harmless for 2.0 setups (no REL instruments are offered any more)
+  return makeSafe(migrateToV2(merge(d, obj)));
 }
 
 // ---------------------------------------------------------------- writing
@@ -357,11 +386,11 @@ export function writeSetupJSON(setup) {
   return JSON.stringify(s, null, 2);
 }
 
-/** Produce a dictionary AUMI iOS 1.5 can read, then serialize as XML plist. */
+/** Produce a setup 1.5 dictionary with an environment 2.0, then serialize as XML plist. */
 export function setupToLegacyDict(setup) {
   const s = normalizeSetup(setup);
   const env = {
-    version: IOS_ENVIRONMENT_VERSION,
+    version: ENVIRONMENT_VERSION,
     name: `${s.metadata.name} Env`,
     volume: s.sound.volume,
     multiplier: s.camera.multiplier,
@@ -397,13 +426,16 @@ export function setupToLegacyDict(setup) {
     midiOffDelay: s.midi.offDelay,
     cutoffTime: s.timing.cutoffTime,
     dwell: s.timing.dwell,
-    monophonic: s.timing.polyphony === 'whole' ? 1 : Math.max(0, POLYPHONY.indexOf(s.timing.polyphony)), // iOS has no 'whole': mono
+    monophonic: Math.max(0, POLYPHONY.indexOf(s.timing.polyphony)),
     useVelocity: s.sound.useVelocity,
     lowVelocity: s.sound.lowVelocity,
     highVelocity: s.sound.highVelocity,
     recordEventLog: false,
     recordMovementLog: false,
-    trackerType: Math.max(0, TRACKERS.indexOf(s.tracker.type)),
+    trackerType: Math.max(0, TRACKERS.indexOf({ pointer: 'finger' }[s.tracker.type] ?? s.tracker.type)), // relative = 6 (2.0)
+    relativeReturnTime: s.tracker.params.returnTime ?? 0.4, // 2.0
+    brightness: s.camera.brightness ?? 1, // 2.0
+    contrast: s.camera.contrast ?? 1, // 2.0
     hideVideo: s.camera.hideVideo,
     cameraFrontBack: s.camera.facing === 'user' ? 0 : 1, // for AUMI iOS before 2.2 (environment 1.0)
     cameraWhich: s.camera.label || (s.camera.facing === 'environment' ? 'Back Camera' : 'Front Camera'), // iOS camera names
@@ -417,7 +449,7 @@ export function setupToLegacyDict(setup) {
     actionType: enumIndex(ACTIONS, s.timing.action),
     quantBPM: s.timing.bpm,
     quantSPB: s.timing.spb,
-    echos: s.timing.echos,
+    echos: s.timing.echos >= 33 ? 256 : s.timing.echos, // ∞ → AUMI INFINITE_ECHOS
     cNotes: Math.max(0, CHORDS.indexOf(chordToLegacy(s.timing.chordNotes, s.timing.arp))),
   };
   // plist <true/> for booleans, as NSNumber bools come back from AUMI

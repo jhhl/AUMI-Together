@@ -19,7 +19,7 @@ test('unsafe camera and arpeggio values are brought back into range', () => {
     timing: { action: 'boogie', bpm: 9000, spb: 0, echos: 99, chordNotes: [1, 3, 3, 13, 'x', 5], arp: { on: 1, division: 3, order: 'sideways' } },
   });
   assert.deepEqual([s.camera.zoom, s.camera.rotate, s.camera.brightness, s.camera.contrast, s.camera.preset, s.camera.mirror], [4, 0, 0.3, 1, 3, false]);
-  assert.deepEqual([s.timing.action, s.timing.bpm, s.timing.spb, s.timing.echos], ['now', 300, 1, 32]);
+  assert.deepEqual([s.timing.action, s.timing.bpm, s.timing.spb, s.timing.echos], ['now', 300, 1, 33]); // 33 = ∞
   assert.deepEqual(s.timing.chordNotes, [3, 5]);
   assert.deepEqual(s.timing.arp, { on: true, division: 4, order: 'up' });
 });

@@ -21,9 +21,9 @@ import { extname } from './formats/bytes.js';
 import { DITS, DIT_ICONS } from './model/legacyEnums.js';
 import { localized } from './model/metadata.js';
 import { SCALES } from './model/scales.js';
-import { buildSlots, orderedPool, patternOrder, scrambleOrder } from './model/soundOrder.js';
+import { buildSlots, orderedPool, patternOrder, scrambleOrder, usesRelative } from './model/soundOrder.js';
 import { buildAreas, hitTest, LAYOUT_MACROS, spanFromCorner } from './model/layout.js';
-import { midiNoteName, relativeOf, canBeRelative, REL_SUFFIX } from './model/instrument.js';
+import { midiNoteName, isMultisample } from './model/instrument.js';
 import { SampleCache, browserByteLoader, clearDiskCache, srcKey } from './audio/sampleCache.js';
 import { SoundEngine } from './audio/engine.js';
 import {
@@ -79,7 +79,6 @@ const state = {
   areas: [],
   tracker: null,
   cursor: { x: -1, y: -1, visible: false },
-  relCursor: { x: 0.5, y: 0.5 },
   activeArea: null,
   lastMove: { x: 0, y: 0, t: 0, speed: 0 },
   debug: null,
@@ -113,18 +112,6 @@ function loadInstrumentFile(url) {
   return fileCache.get(url);
 }
 
-/** Entry + its derived relative (⇔) entry. */
-function withRelative(entry) {
-  if (!canBeRelative(entry) || entry.instrument?.noRelative) return [entry]; // AIMetadata types without "rel"
-  const name = entry.metadata.name + REL_SUFFIX;
-  return [entry, {
-    ...entry, id: `${entry.id}~rel`, kind: 'relative', scalable: false, order: entry.order + 300,
-    dit: entry.user ? 'user-relative' : 'relative', derived: true,
-    metadata: { ...entry.metadata, name, uinames: { default: name } },
-    load: async () => relativeOf(await entry.load()),
-  }];
-}
-
 const importedEntry = (inst) => ({ ...summarize(inst, null), user: true, load: async () => inst, instrument: inst });
 
 async function loadCatalog() {
@@ -133,12 +120,12 @@ async function loadCatalog() {
     const index = await res.json();
     if (index.type !== INDEX_TYPE) throw new Error('not an instrument index');
     state.builtins = index.instruments
-      .flatMap((sum) => withRelative({ ...sum, user: false, load: () => loadInstrumentFile(new URL(encodePath(sum.path), SOUNDS_URL).href) }))
+      .map((sum) => ({ ...sum, user: false, load: () => loadInstrumentFile(new URL(encodePath(sum.path), SOUNDS_URL).href) }))
       .sort(byOrderThenName);
   } catch (e) {
     status(`Instrument index not found (${e.message}). Run: node tools/instruments.mjs index`, 0);
   }
-  try { state.imported = (await instrumentsStore.values()).flatMap((i) => withRelative(importedEntry(i))).sort(byOrderThenName); } catch { state.imported = []; }
+  try { state.imported = (await instrumentsStore.values()).map(importedEntry).sort(byOrderThenName); } catch { state.imported = []; }
 }
 
 function findInstrument({ name, dit, legacyIndex }) {
@@ -275,7 +262,7 @@ async function installFromURL(originURL, { name = '' } = {}) {
   const r = await readAumiInst(bytes, { fileName, originURL });
   if (!r.instruments.length) throw new Error(r.warnings.join(' ') || 'no instruments in the archive');
   await saveImport(r);
-  state.imported = (await instrumentsStore.values()).flatMap((i) => withRelative(importedEntry(i))).sort(byOrderThenName);
+  state.imported = (await instrumentsStore.values()).map(importedEntry).sort(byOrderThenName);
   instList.setItems(allInstruments());
   requestPersistence();
   const ids = new Set(r.instruments.map((i) => i.id));
@@ -351,7 +338,7 @@ async function importFiles(fileList) {
   }
   let count = 0;
   for (const r of results) { await saveImport(r); count += r.instruments.length; }
-  state.imported = (await instrumentsStore.values()).flatMap((i) => withRelative(importedEntry(i))).sort(byOrderThenName);
+  state.imported = (await instrumentsStore.values()).map(importedEntry).sort(byOrderThenName);
   instList.setItems(allInstruments());
   const first = results[0]?.instruments[0];
   if (first) selectInstrument(state.imported.find((i) => i.id === first.id));
@@ -384,11 +371,13 @@ function applyCamera() {
 }
 
 function setTracker(type, { fromSetup = false } = {}) {
+  const wasRelative = usesRelative(state.setup, state.inst);
   state.setup.tracker.type = type;
   state.tracker = makeTracker(type, trackerParams());
   state.debug = null;
   if (type !== 'pointer' && !camera.running && !fromSetup) startCamera();
   if (type === 'pointer') state.cursor.visible = false;
+  if (!fromSetup && usesRelative(state.setup, state.inst) !== wasRelative) rebuild(); // 4 areas ↔ the layout
   screen?.cameraChanged?.();
 }
 
@@ -413,14 +402,7 @@ function moveCursor(x, y, t = performance.now()) {
   const dt = Math.max(1, t - lm.t) / 1000;
   lm.speed = Math.hypot(x - lm.x, y - lm.y) / dt;
   Object.assign(lm, { x, y, t });
-  let cx = x; let cy = y;
-  if (state.inst?.kind === 'relative') {
-    // relative motion moves the cursor away from the center; idle returns it (wiki: relative trackers)
-    state.relCursor.x = Math.max(0, Math.min(1, state.relCursor.x + (x - (state.cursor.rawX ?? x)) * 1.5));
-    state.relCursor.y = Math.max(0, Math.min(1, state.relCursor.y + (y - (state.cursor.rawY ?? y)) * 1.5));
-    cx = state.relCursor.x; cy = state.relCursor.y;
-  }
-  state.cursor = { x: cx, y: cy, rawX: x, rawY: y, visible: true };
+  state.cursor = { x, y, visible: true };
   updateHits();
 }
 
@@ -443,7 +425,7 @@ function updateHits() {
     if (hit) {
       scheduler.setEnv({ count: state.slots.length, reverse: state.setup.layout.reverse, chromatic: isChromaticScale(state.setup.scale.name), polyphony: state.setup.timing.polyphony });
       const span = state.setup.layout.span;
-      const pos = ['loop', 'relative'].includes(state.inst?.kind) ? null : {
+      const pos = state.inst?.kind === 'loop' || usesRelative(state.setup, state.inst) ? null : {
         x: (x - (0.5 - span.w / 2)) / span.w, y: (y - (0.5 - span.h / 2)) / span.h, macro: state.setup.layout.macro,
       };
       scheduler.submit({ index: hit.index, vel: engine.velocityFor(state.lastMove.speed, pos) });
@@ -451,14 +433,6 @@ function updateHits() {
   }
 }
 
-// relative cursor drifts back to the center when idle
-setInterval(() => {
-  if (state.inst?.kind !== 'relative') return;
-  state.relCursor.x += (0.5 - state.relCursor.x) * 0.08;
-  state.relCursor.y += (0.5 - state.relCursor.y) * 0.08;
-  state.cursor.x = state.relCursor.x; state.cursor.y = state.relCursor.y;
-  updateHits();
-}, 50);
 
 // ---- macCatalyst mouse commands (AUMI iOS VideoViewController touchDown/Moved/Up)
 // Shift-click or shift-drag: the clicked point becomes a corner of the active area (the span,
@@ -961,8 +935,7 @@ function buildInstruments(body) {
       slider(controls, 'timing.cutoff', { min: 0, max: 3, step: 0.05, value: s.timing.cutoffTime, fmt: (v) => (v ? `${v.toFixed(2)}s` : 'off'), onInput: (v) => { s.timing.cutoffTime = v; opts(); } }),
       segmented(controls, 'timing.polyphony', [
         { value: 'poly', label: '♫♫', alt: 'Poly: sounds overlap' }, { value: 'mono', label: '♪', alt: 'Mono: one sound at a time' },
-        { value: 'splice', label: '|♪|', alt: 'Splice: one at a time with a crossfade' },
-        { value: 'whole', label: '♪…', alt: 'Monophonic whole: one at a time, each plays to its end; then the last one chosen' },
+        { value: 'splice', label: '|♪|', alt: 'Splice: one at a time, each plays to its end; then the last one chosen' },
       ], s.timing.polyphony, (v) => { s.timing.polyphony = v; opts(); }),
       toggle(controls, 'sound.velocity', s.sound.useVelocity, (v) => { s.sound.useVelocity = v; opts(); }),
       slider(controls, 'sound.lowVelocity', { min: 0, max: 1, step: 0.01, value: s.sound.lowVelocity, fmt: pct, onInput: (v) => { s.sound.lowVelocity = v; opts(); } }),
@@ -1023,11 +996,14 @@ function buildSounds(body) {
 
   function renderOrder() {
     const inst = state.inst;
-    const orderable = inst && !inst.scalable && !['midi', 'relative'].includes(inst.kind);
+    // melodic instruments too, as in AUMI iOS (not multisample instruments, whose sounds cover key ranges)
+    const orderable = inst && inst.kind !== 'midi' && !(inst.scalable && isMultisample(inst));
     list.hidden = !orderable; buttons.hidden = !orderable; pattern.hidden = !orderable;
     orderNote.textContent = !inst ? '' : orderable
-      ? `${inst.metadata.icon} ${inst.metadata.name}: the first ${Math.min(s.scale.maxNotes, names().length)} are on the screen.`
-      : `${inst.metadata.icon} ${inst.metadata.name} is ${inst.scalable ? 'melodic: its notes come from the scale and base note.' : `a ${inst.kind} instrument; its order is fixed.`}`;
+      ? (inst.scalable
+        ? `${inst.metadata.icon} ${inst.metadata.name} is melodic: the scale and base note pick places in this list (the lowest note is place 1), so reordering changes which sound each note plays.`
+        : `${inst.metadata.icon} ${inst.metadata.name}: the first ${Math.min(s.scale.maxNotes, names().length)} are on the screen.`)
+      : `${inst.metadata.icon} ${inst.metadata.name} is ${inst.scalable ? 'melodic, made of samples that each cover several keys; its order is fixed.' : `a ${inst.kind} instrument; its order is fixed.`}`;
     if (!orderable) return;
     list.replaceChildren(...names().map((n, i) => {
       const li = el('li', {}, el('span', { className: 'n', textContent: `${i + 1}` }), el('span', { className: n === 'Silence' ? 'silence' : '', textContent: n }));
@@ -1127,6 +1103,7 @@ function buildCamera(body) {
     features: () => slider(controls, 'tracker.features', { ...R.features, value: p.features, fmt: (v) => `${v}`, onInput: (v) => { p.features = v; configureTracker(); } }),
     minDist: () => slider(controls, 'tracker.minDist', { ...R.minDist, value: p.minDist, fmt: (v) => `${v}`, onInput: (v) => { p.minDist = v; configureTracker(); } }),
     sensitivity: () => slider(controls, 'tracker.sensitivity', { ...R.sensitivity, value: Math.min(3, p.sensitivity), fmt: (v) => v.toFixed(1), onInput: (v) => { p.sensitivity = v; configureTracker(); } }),
+    returnTime: () => slider(controls, 'tracker.returnTime', { ...R.returnTime, value: p.returnTime ?? 0.4, fmt: (v) => `${v.toFixed(2)} s`, onInput: (v) => { p.returnTime = v; configureTracker(); } }),
     colorRange: () => slider(controls, 'tracker.colorRange', { ...R.colorRange, value: p.colorRange ?? 4, fmt: (v) => `${v}`, onInput: (v) => { p.colorRange = v; configureTracker(); } }),
     colorClear: () => el('div', { className: 'row' }, controls.button('tracker.colorClear', () => { p.colorCodes = []; state.tracker?.clear?.(); saveLastSetup(); status('Colors forgotten. Double-click the video to track a color.'); })),
   };
@@ -1256,7 +1233,8 @@ function buildTiming(body) {
   const bpm = slider(controls, 'timing.bpm', { min: 20, max: 300, step: 1, value: t.bpm, fmt: (v) => `${v}`, onInput: (v) => { t.bpm = v; apply(); } });
   const spb = slider(controls, 'timing.spb', { min: 1, max: 8, step: 1, value: t.spb ?? 1, fmt: (v) => `${v}`, onInput: (v) => { t.spb = v; apply(); } });
   const whole = toggle(controls, 'timing.whole', Boolean(t.whole), (v) => { t.whole = v; apply(); });
-  const echos = slider(controls, 'timing.echos', { min: 1, max: 32, step: 1, value: t.echos ?? 1, fmt: (v) => `${v}`, onInput: (v) => { t.echos = v; apply(); } });
+  const echos = slider(controls, 'timing.echos', { min: 1, max: 33, step: 1, value: t.echos ?? 1, fmt: (v) => (v >= 33 ? '∞' : `${v}`), // 33 = ∞ (AUMI HIGH_ECHOS)
+    onInput: (v) => { t.echos = v; apply(); } });
 
   // ---- chords: presets set the toggles; toggles 2nd–12th are scale degrees above the note
   const preset = segmented(controls, 'chord.preset', CHORD_PRESETS.map((c) => ({ value: c.id, label: c.title })), '',
@@ -1295,7 +1273,7 @@ function buildTiming(body) {
     arpOrder.input.querySelectorAll('button').forEach((b) => { b.disabled = !t.arp.on; });
     const notes = [1, ...t.chordNotes];
     chordInfo.textContent = t.chordNotes.length
-      ? `Each note plays with the ${notes.slice(1).map(ordinal).join(', ')} above it in the scale${t.arp.on ? `, arpeggiated at ${t.bpm * t.arp.division} BPM` : ''}. A chord only plays if all its notes fit, so it stops at the top of the scale. Mono and splice polyphony play only the last note; Monophonic whole plays them all.`
+      ? `Each note plays with the ${notes.slice(1).map(ordinal).join(', ')} above it in the scale${t.arp.on ? `, arpeggiated at ${t.bpm * t.arp.division} BPM` : ''}. Chord notes above the top of the scale are left out; the rest of the chord still plays.`
       : 'No chord: single notes.';
   }
 
@@ -1401,7 +1379,12 @@ document.addEventListener('keydown', (e) => {
     if (screen) { e.preventDefault(); closeScreen(); } else if (view === 'play') toggleSilence();
     return;
   }
-  if (e.target.matches('input, select, textarea')) return;
+  if (e.target.matches('input, select, textarea, [contenteditable]')) return;
+  // the space bar toggles SILENCE (a focused button or list item keeps its own Space)
+  if (e.key === ' ' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
+    && !e.target.closest('button, a[href], [role="radio"], [role="option"], [role="tab"], [role="switch"], [role="checkbox"], summary, li[tabindex]')) {
+    e.preventDefault(); toggleSilence(); return;
+  }
   if (e.key === '?') { selectView('help'); $('#help-search').focus(); }
 });
 

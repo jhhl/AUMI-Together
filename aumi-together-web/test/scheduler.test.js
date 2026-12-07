@@ -37,12 +37,13 @@ test('patterns: Up (and reversed), Mordent, Bach, Saron rest, out-of-range skipp
   for (let i = 1; i < walk.length; i++) assert.ok(Math.abs(walk[i].index - walk[i - 1].index) <= 1);
 });
 
-test('chords are scale steps above the note, slightly staggered; only when they fit', () => {
+test('chords are scale steps above the note, slightly staggered; notes that don\'t fit are dropped (AUMI)', () => {
   const c = planEvent({ index: 2, vel: 1 }, T({ chordNotes: [3, 5] }), env());
   assert.deepEqual(idx(c), [2, 4, 6]); // a triad: 2 and 4 scale steps up
   assert.ok(c[1].time > c[0].time && c[2].time - c[0].time < 1 / 64);
   assert.deepEqual(idx(planEvent({ index: 2, vel: 1 }, T({ chordNotes: [4] }), env())), [2, 5]); // a 4th: 3 steps
-  assert.equal(planEvent({ index: 15, vel: 1 }, T({ chordNotes: [8] }), env()).length, 0, 'octave above the top: no chord');
+  assert.deepEqual(idx(planEvent({ index: 15, vel: 1 }, T({ chordNotes: [8] }), env())), [15], 'octave above the top: just the note');
+  assert.deepEqual(idx(planEvent({ index: 16, vel: 1 }, T({ chordNotes: [3, 5] }), env())), [16, 18], 'the 5th is off the top');
   const echoChord = planEvent({ index: 2, vel: 1 }, T({ action: 'scaleUp', echos: 2, chordNotes: [3] }), env());
   assert.deepEqual(idx(echoChord), [2, 4, 3, 5]);
 });
@@ -79,6 +80,12 @@ test('setups: AUMI chord types become toggles and back', () => {
   const s = defaultSetup(); s.timing.chordNotes = [8];
   assert.equal(setupToLegacyDict(s).environment?.cNotes ?? setupToLegacyDict(s).cNotes ?? JSON.stringify(setupToLegacyDict(s)).match(/"cNotes":(\d+)/)[1] * 1, 8);
   assert.ok(parseSetup);
+  // ∞ echos: 33 here, AUMI's INFINITE_ECHOS (256) in iOS setups
+  s.timing.echos = 33;
+  const echosIn = (d) => Number(JSON.stringify(d).match(/"echos":(\d+)/)[1]);
+  assert.equal(echosIn(setupToLegacyDict(s)), 256);
+  s.timing.echos = 12;
+  assert.equal(echosIn(setupToLegacyDict(s)), 12);
 });
 
 test('Finish pattern: new events wait; the last one chosen plays when the pattern is done, on the beat', () => {
@@ -94,10 +101,10 @@ test('Finish pattern: new events wait; the last one chosen plays when the patter
   assert.ok(Math.abs(played[3][1] - 12) < 0.01, `held note starts at the next beat (${played[3][1]})`);
 });
 
-test('Monophonic whole: new events wait until the sounds have finished', () => {
+test('Splice: new events wait until the sounds have finished (AUMI splice)', () => {
   let now = 0; const played = []; const ends = [];
   const q = new NoteScheduler({ play: (a, done) => { played.push(a.index); ends.push(done); }, now: () => now, interval: 0 });
-  q.setEnv({ count: 20, polyphony: 'whole' });
+  q.setEnv({ count: 20, polyphony: 'splice' });
   q.setTiming({ action: 'now', chordNotes: [3] });
   q.submit({ index: 1, vel: 1 }); now = 0.1; q.tick();
   assert.deepEqual(played, [1, 3], 'a chord is one gesture: both notes sound');
@@ -173,31 +180,67 @@ test('queue: a new event replaces everything queued from its time on (AUMI enrol
   assert.deepEqual(q.queue.map((a) => [a.time, a.index]), [[11, 7]]);
 });
 
-test('Memory loops the last notes played, round and round; SILENCE empties it', () => {
+test('Memory: a running loop; a note goes into the place for the nearest beat; SILENCE empties it', () => {
   let now = 10.2; const played = [];
-  const q = new NoteScheduler({ play: (a) => played.push(a.index), now: () => now, interval: 0 });
+  const q = new NoteScheduler({ play: (a) => played.push([a.index, a.time]), now: () => now, interval: 0 });
   q.baseTime = 0;
   q.setEnv({ count: 20 });
-  q.setTiming({ action: 'memory', echos: 4 });
-  q.submit({ index: 5, vel: 1 });
-  // 4-step loop; ticks are 0.25 s, so 10.2 s → tick 40 → place 0
-  assert.equal(q.memory.w, 0);
-  assert.deepEqual(q.queue.map((a) => [a.time, a.index]), [[10.5, 5]]);
-  now = 10.5; q.tick();
-  assert.deepEqual(played, [5]);
-  // played out (the other places are empty): it starts again a beat later, with its clock there
-  assert.deepEqual(q.queue.map((a) => [a.time, a.index]), [[11, 5]]);
-  assert.equal(q.baseTime, 11);
-  now = 10.8; // a tick before the loop's start → place 3
-  q.submit({ index: 9, vel: 1 });
-  assert.equal(q.memory.w, 3);
-  assert.deepEqual(q.queue.map((a) => [a.time, a.index]), [[11, 9], [11.5, 5]]);
-  now = 11; q.tick(); now = 11.5; q.tick();
-  assert.deepEqual(played, [5, 9, 5]);
-  assert.deepEqual(q.queue.map((a) => [a.time, a.index]), [[12, 9], [12.5, 5]]);
-  // another style stops the loop; SILENCE forgets it
+  q.setTiming({ action: 'memory', echos: 4 }); // a loop of 4 beats, 0.5 s each
+  q.submit({ index: 5, vel: 1 }); // the loop starts on the next beat (10.5) with 5 in place 0
+  const run = (until) => { for (; now < until; now += 0.004) q.tick(); };
+  run(10.9);
+  assert.deepEqual(played, [[5, 10.5]]);
+  now = 10.9; q.submit({ index: 9, vel: 1 }); // nearest beat 11.0 = place 1
+  now = 11.8; q.submit({ index: 7, vel: 1 }); // nearest beat 12.0 = place 3
+  run(14.6);
+  // places 0 1 2 3: 5 9 . 7, round and round
+  assert.deepEqual(played.map((p) => p[0]), [5, 9, 7, 5, 9, 7, 5]); // the last at 14.5
+  assert.deepEqual(played.slice(0, 4).map((p) => p[1]), [10.5, 11, 12, 12.5]);
+  now = 14.6; q.submit({ index: 2, vel: 1 }); // nearest beat 14.5 → place 0 (just played): replaces 5 next time round
+  run(16.6);
+  assert.deepEqual(played.slice(7).map((p) => p[0]), [9, 7, 2]);
+  // another style stops it; SILENCE forgets it
+  q.setTiming({ action: 'now' }); run(18);
+  assert.equal(played.length, 10);
   q.clear({ memory: true });
-  assert.equal(q.memory.on, false);
-  now = 20; q.tick();
-  assert.equal(q.queue.length, 0);
+  q.setTiming({ action: 'memory' }); run(20);
+  assert.equal(played.length, 10);
+});
+
+test('patterns play each pass to the end; a new note waits for it, then starts with the count reset', () => {
+  let now = 10.2; const played = [];
+  const q = new NoteScheduler({ play: (a) => played.push([a.index, a.time]), now: () => now, interval: 0 });
+  q.baseTime = 0; q.setEnv({ count: 30 });
+  q.setTiming({ action: 'mordent', echos: 2 }); // n n+1 n n-1, twice; 4-beat slots
+  q.submit({ index: 10, vel: 1 }); // starts on beat 24 (12 s)
+  const run = (until) => { for (; now < until; now += 0.004) q.tick(); };
+  run(12.6);
+  q.submit({ index: 20, vel: 1 }); q.submit({ index: 15, vel: 1 }); // the last one wins, after this pass
+  run(20);
+  assert.deepEqual(played.map((p) => p[0]), [10, 11, 10, 9, 15, 16, 15, 14, 15, 16, 15, 14]);
+  assert.equal(played[4][1], 14, 'the new pattern starts right where the pass ended');
+  // no new note and the repeats are used up: it stops
+  assert.equal(q.pattern, null);
+});
+
+test('∞ repeats (Echos at 33): the pattern keeps going until a new note or another style', async () => {
+  const { ECHOS_INFINITE } = await import('../src/audio/scheduler.js');
+  let now = 0; const played = [];
+  const q = new NoteScheduler({ play: (a) => played.push(a.index), now: () => now, interval: 0 });
+  q.baseTime = 0; q.setEnv({ count: 30 });
+  q.setTiming({ action: 'chacha', echos: ECHOS_INFINITE }); // x . x . x x x .
+  q.submit({ index: 3, vel: 1 });
+  const run = (until) => { for (; now < until; now += 0.004) q.tick(); };
+  run(3.99 + 40 * 4); // 40 passes of 4 s, from 4 s
+  assert.equal(played.length, 5 * 40);
+  q.submit({ index: 8, vel: 1 }); run(now + 4.01);
+  assert.equal(played.at(-1), 8);
+  q.setTiming({ action: 'last' }); run(now + 8);
+  const n = played.length; run(now + 8);
+  assert.equal(played.length, n, 'stopped');
+  // Echo ignores ∞: 32 echoes
+  assert.equal(planEvent({ index: 1, vel: 1 }, T({ action: 'echo', echos: ECHOS_INFINITE }), env()).length, 32);
+  // Up with ∞ stops when it runs off the top
+  played.length = 0; q.setTiming({ action: 'scaleUp', echos: ECHOS_INFINITE }); q.submit({ index: 26, vel: 1 }); run(now + 10);
+  assert.deepEqual(played, [26, 27, 28, 29]);
 });
