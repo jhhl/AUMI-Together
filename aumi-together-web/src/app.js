@@ -1120,15 +1120,45 @@ function buildCamera(body) {
   }
   function setTrackerUI(v) { setTracker(v); tracker.set(v); renderOptions(); saveLastSetup(); }
 
+  // a small live copy of the play screen while the camera runs, so zoom, rotation, brightness,
+  // contrast and the tracker's spots can be seen while setting them
+  const monitor = el('canvas');
+  monitor.setAttribute('aria-hidden', 'true');
+  const monitorBox = el('div', { className: 'camera-monitor', hidden: true, title: 'What the play screen shows now' }, monitor);
+  let monitorRAF = 0;
+  function drawMonitor() {
+    monitorRAF = requestAnimationFrame(drawMonitor);
+    monitorBox.hidden = !camera.running;
+    if (!camera.running) return;
+    const sw = surface.width; const sh = surface.height;
+    if (!sw || !sh) return;
+    const dpr = devicePixelRatio || 1;
+    monitorBox.style.aspectRatio = `${sw} / ${sh}`;
+    const W = monitorBox.clientWidth || 320; const H = monitorBox.clientHeight || Math.round(W * sh / sw);
+    if (monitor.width !== Math.round(W * dpr) || monitor.height !== Math.round(H * dpr)) { monitor.width = Math.round(W * dpr); monitor.height = Math.round(H * dpr); }
+    const m = monitor.getContext('2d');
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    // the play screen shows the background instead of the video when it is hidden (or for Touch):
+    // show the camera itself then, so its settings can still be seen
+    if (c.hideVideo || s.tracker.type === 'pointer') {
+      m.setTransform(dpr, 0, 0, dpr, 0, 0);
+      m.clearRect(0, 0, W, H);
+      camera.render(m, W, H);
+    } else {
+      m.drawImage(surface, 0, 0, monitor.width, monitor.height);
+    }
+  }
+  drawMonitor();
+
   body.append(cols(
-    [el('h2', { textContent: 'Video Camera' }), source, el('div', { className: 'row' }, camBtn, fileInput), hide, resolution, zoom, rotate, mirror, brightness, contrast],
+    [el('h2', { textContent: 'Video Camera' }), monitorBox, source, el('div', { className: 'row' }, camBtn, fileInput), hide, resolution, zoom, rotate, mirror, brightness, contrast],
     [el('h2', { textContent: 'Tracker' }), el('div', { className: 'row' }, tracker, spotsBtn), options],
   ));
   renderOptions();
   listDevices();
   const cameraChanged = () => { camBtn.setAttribute('aria-pressed', String(camera.running)); };
   cameraChanged();
-  return { cameraChanged };
+  return { cameraChanged, closed: () => cancelAnimationFrame(monitorRAF) };
 }
 
 // ---- More AUMI Instruments (MoreInstsViewController + WebAUMIInsts)

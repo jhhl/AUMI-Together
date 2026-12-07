@@ -100,6 +100,11 @@ select, input[type=search], input[type=text], input[type=number] { background: v
 .log { font-size: .8rem; color: var(--muted); white-space: pre-line; border-left: 3px solid var(--line); padding-left: 8px; }
 h2 { font-size: .95rem; margin: 8px 0 0; color: var(--muted); }
 
+/* Camera and Trackers: live copy of the play screen */
+.camera-monitor { width: min(100%, 360px); max-height: 240px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #000; }
+.camera-monitor[hidden] { display: none; }
+.camera-monitor canvas { width: 100%; height: 100%; display: block; }
+
 /* Looks: preview + AUMI color picker */
 .looks-preview { position: relative; height: 150px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
   background: url("img/checks.png") repeat; background-size: 60px 20px; }
