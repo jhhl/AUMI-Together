@@ -152,6 +152,7 @@ function enroller(t, env, out, oneNoter) {
 
 /** When a pattern started now begins: the next beat, or for a pattern with a length, the start of its next slot. */
 export function patternStart(style, t, env) {
+  if (env.fresh) return env.baseTime; // the first note after a reset starts the beat (see NoteScheduler.fresh)
   const quant = quantOf(t);
   const beat = 1 + Math.floor((env.now - env.baseTime) / quant);
   const len = style.len ?? 1;
@@ -201,13 +202,13 @@ export function planPass(style, ev, ix, t, env, at) {
  * interrupting). Patterns play `echos` passes (one pass for ∞). Memory plans nothing here.
  * @param {{index:number, vel:number}} ev
  * @param {object} t timing: {action, bpm, spb, echos, chordNotes, arp:{on,division,order}}
- * @param {{now:number, baseTime:number, count:number, reverse?:boolean, chromatic?:boolean, random?:()=>number}} env
- *   count = number of sound boxes; chromatic = the scale is Chromatic or Tone Row; times in seconds
+ * @param {{now:number, baseTime:number, count:number, reverse?:boolean, chromatic?:boolean, random?:()=>number, fresh?:boolean}} env
+ *   count = number of sound boxes; fresh = the first note after a reset: it is on beat 0 (baseTime); chromatic = the scale is Chromatic or Tone Row; times in seconds
  * @returns {{time:number, index:number, vel:number, step:number, chord:number, duration:number}[]}
  */
 export function planEvent(ev, t, env) {
   const quant = quantOf(t);
-  const beat = 1 + Math.floor((env.now - env.baseTime) / quant); // the next beat
+  const beat = env.fresh ? 0 : 1 + Math.floor((env.now - env.baseTime) / quant); // the next beat
   const style = styleOf(t.action);
   const out = [];
   const enroll = enroller(t, env, out, false);
@@ -286,6 +287,11 @@ export class NoteScheduler {
     this.patternEnd = -Infinity; // when the current gesture's last step is over
     this.sounding = new Map(); // token -> start time, sounds still playing (splice)
     this.held = null; // the last event chosen while holding
+    this.tickTime = (interval || 8) / 1000; // one tick of the timer (s)
+    // After a reset (SILENCE, a new timing style) the beat starts again from the next note: it plays
+    // one tick from when it comes in, and the beats and pattern slots count from there (AUMI iOS
+    // zeroTimer + reset_oQ: the queue's clock jumps to the first new action).
+    this.fresh = false;
     this.timer = interval ? setInterval(() => this.tick(), interval) : null;
   }
 
@@ -301,12 +307,21 @@ export class NoteScheduler {
   #endGesture() {
     this.queue = []; this.held = null; this.pending = null;
     this.pattern = null; this.patternEnd = -Infinity;
+    this.fresh = true;
   }
   /** count: number of sound boxes; reverse: layout reversed; chromatic: Chromatic or Tone Row scale;
    *  polyphony: poly/mono/splice */
   setEnv(e) { Object.assign(this.env, e); }
 
-  #env(now) { return { ...this.env, now, baseTime: this.baseTime, random: this.random }; }
+  #env(now, fresh = false) { return { ...this.env, now, baseTime: this.baseTime, random: this.random, fresh }; }
+
+  /** The first note after a reset: the beat starts one tick from now. @returns whether it was */
+  #rebase(now) {
+    if (!this.fresh) return false;
+    this.fresh = false;
+    this.baseTime = now + this.tickTime;
+    return true;
+  }
 
   /** Is a gesture still playing that new events must wait for? (not patterns or Memory) */
   holding(now = this.now()) {
@@ -326,23 +341,23 @@ export class NoteScheduler {
   submit(ev) {
     const now = this.now();
     const style = styleOf(this.timing.action);
-    if (style.memory) { this.#record(ev, now); this.tick(); return []; }
+    if (style.memory) { this.#record(ev, now, this.#rebase(now)); this.tick(); return []; }
     if (isPatternStyle(style)) {
       if (this.pattern) { this.pending = ev; return []; } // waits for the end of the pass
       if (this.env.polyphony === 'mono') this.queue = [];
-      const actions = this.#startPattern(ev, patternStart(style, this.timing, this.#env(now)));
+      const actions = this.#startPattern(ev, patternStart(style, this.timing, this.#env(now, this.#rebase(now))));
       this.tick();
       return actions;
     }
     this.pattern = null; this.pending = null;
     if (this.holding(now)) { this.held = ev; return []; }
-    return this.#start(ev, now);
+    return this.#start(ev, now, this.#rebase(now));
   }
 
-  #start(ev, now) {
+  #start(ev, now, fresh = false) {
     this.held = null;
     if (this.env.polyphony === 'mono') this.queue = [];
-    const actions = planEvent(ev, this.timing, this.#env(now));
+    const actions = planEvent(ev, this.timing, this.#env(now, fresh));
     // AUMI enrollNoteOrChord: the new notes replace everything queued from their time on
     const from = actions.length ? Math.min(...actions.map((a) => a.time)) : Infinity;
     this.queue = this.queue.filter((q) => q.time < from - 1e-6);
@@ -397,16 +412,16 @@ export class NoteScheduler {
   }
 
   /** Memory: put the note into the loop place for the nearest beat. */
-  #record(ev, now) {
+  #record(ev, now, fresh = false) {
     const m = this.memory;
     const quant = quantOf(this.timing);
     const n = memoryLength(this.timing);
     let place;
     if (!m.on) {
-      // the loop starts on the next beat, with this note in its first place
+      // the loop starts on the next beat (right away after a reset), with this note in its first place
       m.on = true;
       m.nextBeat = 0;
-      m.nextTime = this.baseTime + (1 + Math.floor((now - this.baseTime) / quant)) * quant;
+      m.nextTime = fresh ? this.baseTime : this.baseTime + (1 + Math.floor((now - this.baseTime) / quant)) * quant;
       place = 0;
     } else {
       place = mod(m.nextBeat + Math.round((now - m.nextTime) / quant), n);

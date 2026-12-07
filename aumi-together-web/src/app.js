@@ -22,7 +22,7 @@ import { DITS, DIT_ICONS } from './model/legacyEnums.js';
 import { localized } from './model/metadata.js';
 import { SCALES } from './model/scales.js';
 import { buildSlots, orderedPool, patternOrder, scrambleOrder, usesRelative, maxNotesFor } from './model/soundOrder.js';
-import { buildAreas, hitTest, LAYOUT_MACROS, spanFromCorner, spanFromPoints, scaleSpan } from './model/layout.js';
+import { buildAreas, hitTest, LAYOUT_MACROS, spanFromCorner, spanFromPoints, scaleSpan, loudnessPosition } from './model/layout.js';
 import { MultiTap, TwoFingerHold } from './ui/gestures.js';
 import { midiNoteName, isMultisample, makeInstrument } from './model/instrument.js';
 import { SampleCache, browserByteLoader, clearDiskCache, srcKey } from './audio/sampleCache.js';
@@ -544,12 +544,13 @@ function moveCursor(x, y, t = performance.now()) {
 }
 
 /** MIDI: the MIDI instrument with Speed = loudness on sends CC 1 from where the cursor is in the
- *  sound areas (AUMISynth midiCC1): up in vertical layouts, right in horizontal ones. */
+ *  sound areas (AUMISynth midiCC1): up in vertical layouts, right in horizontal ones, out from the
+ *  center in circular ones (in, reversed). */
 function sendCC1(x, y) {
   if (state.silent || state.inst?.kind !== 'midi' || !state.setup.sound.useVelocity || !engine.midiOn) return;
-  const { span, macro } = state.setup.layout;
-  const v = macro === 'horizontal' ? (x - (0.5 - span.w / 2)) / span.w : 1 - (y - (0.5 - span.h / 2)) / span.h;
-  midi.cc1(Math.max(0, Math.min(1, v)));
+  const { span, macro, reverse } = state.setup.layout;
+  const v = loudnessPosition({ x: (x - (0.5 - span.w / 2)) / span.w, y: (y - (0.5 - span.h / 2)) / span.h }, macro, reverse);
+  if (v !== null) midi.cc1(v);
 }
 
 /** The MIDI instrument was chosen (or Send MIDI switched on): ask for MIDI, then send the channel
@@ -585,7 +586,7 @@ function updateHits() {
       scheduler.setEnv({ count: state.slots.length, reverse: state.setup.layout.reverse, chromatic: isChromaticScale(state.setup.scale.name), polyphony: state.setup.timing.polyphony });
       const span = state.setup.layout.span;
       const pos = state.inst?.kind === 'loop' || usesRelative(state.setup, state.inst) ? null : {
-        x: (x - (0.5 - span.w / 2)) / span.w, y: (y - (0.5 - span.h / 2)) / span.h, macro: state.setup.layout.macro,
+        x: (x - (0.5 - span.w / 2)) / span.w, y: (y - (0.5 - span.h / 2)) / span.h, macro: state.setup.layout.macro, reverse: state.setup.layout.reverse,
       };
       scheduler.submit({ index: hit.index, vel: engine.velocityFor(state.lastMove.speed, pos) });
     }

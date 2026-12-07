@@ -8,6 +8,7 @@
 //    soft sine fallback voice plays
 
 import { SILENCE } from './sampleCache.js';
+import { loudnessPosition } from '../model/layout.js';
 
 const dbToGain = (db) => 10 ** (db / 20);
 
@@ -96,9 +97,10 @@ export class SoundEngine {
 
   /**
    * Velocity (0..1) for a cursor speed, from the velocity settings.
-   * pos {x, y, macro}: where the cursor is inside the sound areas' span (0..1). With velocity
-   * off, AUMI still uses the low–high range along the strips: higher up in vertical strips,
-   * further right in horizontal ones, is louder (AUMISynth -checkForTriggersBetween:).
+   * pos {x, y, macro, reverse}: where the cursor is inside the sound areas' span (0..1). With
+   * velocity off, AUMI still uses the low–high range along the strips: higher up in vertical
+   * strips, further right in horizontal ones, is louder (AUMISynth -checkForTriggersBetween:);
+   * here circles and semicircles too, out from the center (layout.js loudnessPosition).
    */
   velocityFor(speed, pos) { return this.#velocity(speed, pos); }
 
@@ -140,9 +142,8 @@ export class SoundEngine {
     // AUMI -lerpVel: never quite silent, never over 1
     const lerp = (v) => Math.max(2 / 127, Math.min(1, lowVelocity + (highVelocity - lowVelocity) * Math.max(0, Math.min(1, v))));
     if (!useVelocity) {
-      if (pos?.macro === 'vertical') return lerp(1 - pos.y);
-      if (pos?.macro === 'horizontal') return lerp(pos.x);
-      return 1;
+      const at = loudnessPosition(pos, pos?.macro, pos?.reverse);
+      return at === null ? 1 : lerp(at);
     }
     return lerp(speed / 2.5); // ~2.5 screen widths / sec = full velocity
   }

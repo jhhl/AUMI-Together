@@ -186,3 +186,20 @@ test('the real timers work when called from the object (no "Illegal invocation")
   await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(p.sent.at(-1), [0x80, 60, 0]);
 });
+
+test('Speed = loudness off: the bottom of a vertical sound area plays at Low Velocity, the top at High, as MIDI velocity too', async () => {
+  const p = port('1', 'Synth'); const { requestAccess } = fakeAccess([p]);
+  const midi = new MidiOut({ requestAccess, ...fakeTimers() });
+  await midi.connect();
+  const e = new SoundEngine({ ctx: fakeCtx(), cache: {}, midi });
+  e.inst = { kind: 'midi' };
+  e.setOptions({ useVelocity: false, lowVelocity: 0.2, highVelocity: 0.8 });
+  const vel = (y) => e.velocityFor(5, { x: 0.5, y, macro: 'vertical' }); // speed doesn't count
+  await e.enter({ midi_note: 60 }, { vel: vel(1) }); // bottom
+  await e.enter({ midi_note: 62 }, { vel: vel(0.5) });
+  await e.enter({ midi_note: 64 }, { vel: vel(0) }); // top
+  assert.deepEqual(p.sent.map((m) => m[2]), [25, 64, 102]); // 0.2, 0.5, 0.8 × 127
+  // horizontal: left to right
+  assert.ok(Math.abs(e.velocityFor(0, { x: 0, y: 0.3, macro: 'horizontal' }) - 0.2) < 1e-9);
+  assert.ok(Math.abs(e.velocityFor(0, { x: 1, y: 0.3, macro: 'horizontal' }) - 0.8) < 1e-9);
+});

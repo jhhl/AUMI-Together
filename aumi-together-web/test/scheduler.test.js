@@ -63,6 +63,7 @@ test('queue: same-time actions replace each other (Last); mono clears waiting no
   const q = new NoteScheduler({ play: (a) => played.push(a.index), now: () => now, interval: 0 });
   q.baseTime = 0;
   q.setTiming({ action: 'last' }); q.setEnv({ count: 20 });
+  q.fresh = false; // a beat already running from baseTime (not just after a reset)
   q.submit({ index: 1, vel: 1 }); now = 10.3; q.submit({ index: 2, vel: 1 });
   now = 10.6; q.tick();
   assert.deepEqual(played, [2]);
@@ -93,6 +94,7 @@ test('Finish pattern: new events wait; the last one chosen plays when the patter
   const q = new NoteScheduler({ play: (a, done) => { played.push([a.index, now]); done(); }, now: () => now, interval: 0 });
   q.baseTime = 0; q.setEnv({ count: 20 });
   q.setTiming({ action: 'scaleUp', echos: 3, whole: true });
+  q.fresh = false; // a beat already running from baseTime (not just after a reset)
   q.submit({ index: 1, vel: 1 }); // plays 1 2 3 at 10.5, 11, 11.5; done at 12
   now = 10.6; q.tick(); q.submit({ index: 7, vel: 1 });
   now = 10.7; q.submit({ index: 9, vel: 1 }); // replaces 7
@@ -207,6 +209,7 @@ test('Memory: a running loop; a note goes into the place for the nearest beat; S
   q.baseTime = 0;
   q.setEnv({ count: 20 });
   q.setTiming({ action: 'memory', echos: 4 }); // a loop of 4 beats, 0.5 s each
+  q.fresh = false; // a beat already running from baseTime (not just after a reset)
   q.submit({ index: 5, vel: 1 }); // the loop starts on the next beat (10.5) with 5 in place 0
   const run = (until) => { for (; now < until; now += 0.004) q.tick(); };
   run(10.9);
@@ -233,6 +236,7 @@ test('patterns play each pass to the end; a new note waits for it, then starts w
   const q = new NoteScheduler({ play: (a) => played.push([a.index, a.time]), now: () => now, interval: 0 });
   q.baseTime = 0; q.setEnv({ count: 30 });
   q.setTiming({ action: 'mordent', echos: 2 }); // n n+1 n n-1, twice; 4-beat slots
+  q.fresh = false; // a beat already running from baseTime (not just after a reset)
   q.submit({ index: 10, vel: 1 }); // starts on beat 24 (12 s)
   const run = (until) => { for (; now < until; now += 0.004) q.tick(); };
   run(12.6);
@@ -250,6 +254,7 @@ test('∞ repeats (Echos at 33): the pattern keeps going until a new note or ano
   const q = new NoteScheduler({ play: (a) => played.push(a.index), now: () => now, interval: 0 });
   q.baseTime = 0; q.setEnv({ count: 30 });
   q.setTiming({ action: 'chacha', echos: ECHOS_INFINITE }); // x . x . x x x .
+  q.fresh = false; // a beat already running from baseTime (not just after a reset)
   q.submit({ index: 3, vel: 1 });
   const run = (until) => { for (; now < until; now += 0.004) q.tick(); };
   run(3.99 + 40 * 4); // 40 passes of 4 s, from 4 s
@@ -264,4 +269,35 @@ test('∞ repeats (Echos at 33): the pattern keeps going until a new note or ano
   // Up with ∞ stops when it runs off the top
   played.length = 0; q.setTiming({ action: 'scaleUp', echos: ECHOS_INFINITE }); q.submit({ index: 26, vel: 1 }); run(now + 10);
   assert.deepEqual(played, [26, 27, 28, 29]);
+});
+
+test('after a reset (SILENCE or a new style) the next note restarts the beat: it plays one tick later', () => {
+  let now = 10.3; const played = [];
+  const q = new NoteScheduler({ play: (a) => played.push([a.index, +a.time.toFixed(3)]), now: () => now, interval: 0 });
+  q.baseTime = 0; q.setEnv({ count: 30 }); q.fresh = false;
+  const run = (until) => { for (; now < until; now += 0.004) q.tick(); };
+  const tick = q.tickTime;
+  // a running beat: a 4-step Mordent waits for its slot (beat 24 = 12 s)
+  q.setTiming({ action: 'last' }); q.fresh = false;
+  q.setTiming({ action: 'last', bpm: 120 });
+  q.submit({ index: 3, vel: 1 });
+  assert.equal(q.queue[0].time, 10.5, 'Last: the next beat of the running grid');
+  // a new style: the next note starts the beat and its pattern one tick from now
+  q.setTiming({ action: 'mordent', echos: 1 });
+  now = 10.3;
+  q.submit({ index: 10, vel: 1 });
+  assert.deepEqual(q.queue.map((a) => +(a.time - now).toFixed(6)), [tick, tick + 0.5, tick + 1, tick + 1.5].map((v) => +v.toFixed(6)));
+  run(13);
+  assert.deepEqual(played.map((p) => p[0]), [10, 11, 10, 9]);
+  // the beats now count from that note: Last lands on its grid
+  q.setTiming({ action: 'last' }); // (a new style again: fresh)
+  q.submit({ index: 4, vel: 1 });
+  const base = q.baseTime;
+  assert.ok(Math.abs(base - (now + tick)) < 1e-9);
+  now += 0.2; q.submit({ index: 5, vel: 1 });
+  assert.ok(Math.abs(q.queue.at(-1).time - (base + 0.5)) < 1e-9, 'the next note waits for the next beat after it');
+  // SILENCE does the same
+  q.clear({ memory: true });
+  now += 0.3; q.submit({ index: 6, vel: 1 });
+  assert.ok(Math.abs(q.queue[0].time - (now + tick)) < 1e-9);
 });

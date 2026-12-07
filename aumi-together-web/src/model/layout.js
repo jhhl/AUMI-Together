@@ -214,6 +214,31 @@ export function buildAreas(slots, setup, inst) {
   });
 }
 
+/**
+ * Where a point is along a layout's "loudness" direction, 0 (low) to 1 (high), for velocity and
+ * MIDI CC 1 when Speed = loudness is off; null where a layout has none (grid).
+ * pos {x, y}: the point inside the sound areas' span (0..1, y down).
+ * - vertical: bottom 0, top 1; horizontal: left 0, right 1 (AUMI iOS)
+ * - circle and semicircle: the center is the bottom: the inner edge of the ring 0, the outer 1;
+ *   reversed, the other way round
+ */
+export function loudnessPosition(pos, macro, reverse = false) {
+  if (!pos) return null;
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  switch (macro) {
+    case 'vertical': return clamp(1 - pos.y);
+    case 'horizontal': return clamp(pos.x);
+    case 'ring': case 'spiral': case 'circle': case 'semicircle': {
+      const semi = macro === 'semicircle';
+      // distance from the center as a fraction of the outer radius (the ring is an ellipse in the span)
+      const r = semi ? Math.hypot((pos.x - 0.5) / 0.5, pos.y - 1) : Math.hypot((pos.x - 0.5) / 0.5, (pos.y - 0.5) / 0.5);
+      const v = clamp((r - RING_INNER) / (1 - RING_INNER));
+      return reverse ? 1 - v : v;
+    }
+    default: return null;
+  }
+}
+
 /** Ray-casting point-in-polygon for a quad (any number of corners). */
 export function pointInQuad(x, y, q) {
   let inside = false;
