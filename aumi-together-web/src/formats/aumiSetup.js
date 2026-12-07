@@ -2,6 +2,8 @@
 //
 // Legacy AUMI iOS (Setup.m, versions 1.0 – 1.5) stores an NSDictionary as a plist:
 //   { version, userName|user_name, institution, program, administrator,
+//     (institution, program and administrator served AUMI iOS's statistics tools, which AUMI
+//     Together doesn't have: they are not read, and written as empty strings)
 //     instrumentName | instrument(index), instrumentDIT, originURL, assignment[],
 //     environment: { version:"1.0"|"1.1"|"1.2", ...Environment.m pickleDict } }
 // Following AUMI iOS rel2.2.3:
@@ -265,12 +267,7 @@ export function legacyToSetup(dict, fileName = '') {
       tags: ['imported', `aumi-ios-${version || 'unknown'}`],
       comment: `Converted from AUMI iOS setup version ${version}`,
     }),
-    people: {
-      userName,
-      institution: str(dict.institution),
-      program: str(dict.program),
-      administrator: str(dict.administrator),
-    },
+    people: { userName },
     instrument: {
       name: instrumentName,
       legacyIndex: instrumentName ? null : (dict.instrument !== undefined ? num(dict.instrument, 0) : null),
@@ -383,7 +380,9 @@ export function normalizeSetup(obj) {
   };
   // AUMI Together setups saved before the Relative tracker may name a "<name> REL" instrument;
   // migrating is harmless for 2.0 setups (no REL instruments are offered any more)
-  return makeSafe(migrateToV2(merge(d, obj)));
+  const s = migrateToV2(merge(d, obj));
+  s.people = { userName: str(s.people?.userName) }; // only the player's name (see the top of this file)
+  return makeSafe(s);
 }
 
 // ---------------------------------------------------------------- writing
@@ -465,9 +464,9 @@ export function setupToLegacyDict(setup) {
   return {
     version: '1.5',
     userName: s.people.userName,
-    institution: s.people.institution,
-    program: s.people.program,
-    administrator: s.people.administrator,
+    institution: '', // AUMI iOS statistics fields, not used here
+    program: '',
+    administrator: '',
     instrumentName: s.instrument.name ?? 'Piano',
     instrumentDIT: s.instrument.dit ? Math.max(0, DITS.indexOf(s.instrument.dit)) : 0,
     environment: env,

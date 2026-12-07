@@ -1492,7 +1492,7 @@ function buildSetupView() {
   setupList = new SearchSortList({
     label: 'Setups',
     key: (s) => s.metadata.name,
-    searchFields: (s) => [s.metadata.name, s.people.userName, s.people.institution, s.instrument.name ?? '', ...(s.metadata.tags ?? [])],
+    searchFields: (s) => [s.metadata.name, s.people.userName, s.instrument.name ?? '', ...(s.metadata.tags ?? [])],
     sorts: [
       { id: 'modified', title: 'Recent', compare: (a, b) => String(b.metadata.modified).localeCompare(String(a.metadata.modified)) },
       { id: 'name', title: 'Name', compare: (a, b) => a.metadata.name.localeCompare(b.metadata.name) },
@@ -1500,10 +1500,10 @@ function buildSetupView() {
     ],
     render: (s) => el('div', { className: 'item' }, el('span', { className: 'ic', textContent: s.metadata.icon || '⚙️' }),
       el('span', {}, el('div', { className: 'nm', textContent: s.metadata.name }),
-        el('div', { className: 'sub', textContent: [s.instrument.name, s.layout.macro, s.tracker.type, s.people.userName, s.people.institution].filter(Boolean).join(' · ') }))),
+        el('div', { className: 'sub', textContent: [s.instrument.name, s.layout.macro, s.tracker.type, s.people.userName].filter(Boolean).join(' · ') }))),
     onSelect: (s) => applySetup(structuredClone(s), { label: `Setup "${s.metadata.name}"` }),
   });
-  peopleFields = ['userName', 'institution', 'program', 'administrator'].map((k) => {
+  peopleFields = ['userName'].map((k) => {
     const f = textField(controls, `people.${k}`, state.setup.people[k], (val) => { state.setup.people[k] = val; saveLastSetup(); });
     f.key = k;
     return f;

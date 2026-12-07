@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parsePlist, writeXmlPlist } from '../src/formats/plist.js';
 import {
-  parseSetup, writeLegacySetup, writeSetupJSON, defaultSetup, legacyColorToCss, cssColorToLegacy, parseColorMap, colorMapToString,
+  parseSetup, writeLegacySetup, writeSetupJSON, defaultSetup, normalizeSetup, setupToLegacyDict, legacyColorToCss, cssColorToLegacy, parseColorMap, colorMapToString,
 } from '../src/formats/aumiSetup.js';
 import { readArchive, archiveKind } from '../src/formats/archive.js';
 import { readAumiInst, harvestUserInstruments, instrumentsFromLegacyPlist } from '../src/formats/aumiInst.js';
@@ -34,7 +34,7 @@ test('legacy 1.5 setup maps every environment field', () => {
   assert.equal(format, 'xml-plist');
   assert.deepEqual(warnings, []);
   assert.equal(setup.metadata.name, 'Test Player');
-  assert.equal(setup.people.administrator, 'Pauline & Co');
+  assert.deepEqual(setup.people, { userName: 'Test Player' }); // institution, program, administrator: iOS statistics only
   assert.equal(setup.instrument.name, 'Cats');
   assert.equal(setup.instrument.dit, 'percussive');
   assert.deepEqual(setup.instrument.assignment, ['Kitten 2', 'Silence', 'Aeow']);
@@ -346,4 +346,13 @@ test('setups AUMI Together writes for iOS have environment 2.0, with Relative as
     ['relative', 0.12, 1.4, 0.8, 'Frogs', 'user-percussive']);
   s.tracker.type = 'pointer';
   assert.equal(parsePlist(writeLegacySetup(s)).environment.trackerType, 3, 'Touch is finger');
+});
+
+test('institution, program and administrator are dropped, and written empty for AUMI iOS', () => {
+  const { setup } = parseSetup(fx('legacy-1.5.aumi'), { fileName: 'legacy-1.5.aumi' });
+  const old = normalizeSetup({ ...setup, people: { userName: 'P', institution: 'School', program: 'Class', administrator: 'Pat' } });
+  assert.deepEqual(old.people, { userName: 'P' });
+  const dict = setupToLegacyDict(old);
+  assert.equal(dict.userName, 'P');
+  assert.equal(dict.institution, ''); assert.equal(dict.program, ''); assert.equal(dict.administrator, '');
 });

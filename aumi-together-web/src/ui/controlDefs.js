@@ -6,7 +6,7 @@
 export const CONTROL_DEFS = [
   // ---- Tab bar
   { id: 'tab.setup', group: 'Tab bar', icon: './img/tb-login.png', title: 'Setup', alt: 'Who is playing, and saved setups',
-    help: 'Names for the player, institution, program and administrator, and the list of setups: open AUMI setup files (from AUMI iOS 1.0–1.5 or AUMI Together), save them, and choose one saved in this browser.' },
+    help: 'The name of the player, and the list of setups: open AUMI setup files (from AUMI iOS 1.0–1.5 or AUMI Together), save them, and choose one saved in this browser.' },
   { id: 'tab.play', group: 'Tab bar', icon: './img/tb-aumi.png', title: 'Play AUMI', alt: 'The play screen',
     help: 'The instrument itself: sound areas over the camera image. The buttons on the left open the settings screens.' },
   { id: 'tab.help', group: 'Tab bar', icon: './img/tb-info.png', title: 'Instructions', alt: 'How to use AUMI Together',
@@ -158,9 +158,6 @@ export const CONTROL_DEFS = [
 
   // ---- Setup
   { id: 'people.userName', group: 'Setup', title: 'Name', alt: 'Name of the player', help: 'Saved in the setup.' },
-  { id: 'people.institution', group: 'Setup', title: 'Institution', alt: 'School, hospital or group', help: 'Saved in the setup.' },
-  { id: 'people.program', group: 'Setup', title: 'Program', alt: 'Program or class', help: 'Saved in the setup.' },
-  { id: 'people.administrator', group: 'Setup', title: 'Administrator', alt: 'Who manages this setup', help: 'Saved in the setup.' },
   { id: 'setup.open', group: 'Setup', icon: '📂', title: 'Load Setup', alt: 'Open an AUMI setup file (.aumi)',
     help: 'Opens setup files from AUMI iOS (versions 1.0–1.5, XML or binary plist) or AUMI Together (JSON). Older setups are brought up to version 2.0: "REL" relative instruments open with the Relative tracker. The setup chooses the instrument, scale, layout, tracker, timing and colors. Anything that could not be read is listed after loading. You can also drop setup files on the window.' },
   { id: 'setup.save', group: 'Setup', icon: '💾', title: 'Save Setup', alt: 'Save the current setup in this browser and download it',
