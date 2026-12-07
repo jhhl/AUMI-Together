@@ -3,10 +3,12 @@
 // Legacy AUMI iOS (Setup.m, versions 1.0 – 1.5) stores an NSDictionary as a plist:
 //   { version, userName|user_name, institution, program, administrator,
 //     instrumentName | instrument(index), instrumentDIT, originURL, assignment[],
-//     environment: { version:"1.0"|"1.1", ...Environment.m pickleDict } }
-// Environment 1.1 (AUMI iOS 2.2) replaced cameraFrontBack with cameraWhich (a camera's name),
-// cameraRotation (0 = 0°, 1 = 180°) and cameraMirror (0 = on, 1 = off), and added smooth and
-// boxFraction. AUMI iOS ignores an environment whose version it doesn't know (it uses defaults).
+//     environment: { version:"1.0"|"1.1"|"1.2", ...Environment.m pickleDict } }
+// Following AUMI iOS rel2.2.3:
+// Environment 1.1 replaced cameraFrontBack with cameraWhich (a camera's name), cameraRotation
+// (0 = 0°, 1 = 180°) and cameraMirror (0 = on, 1 = off), and added smooth and boxFraction.
+// Environment 1.2 added the pose tracker's pose_learning_sensitivity, pose_matching_sensitivity
+// and pose_enhance. AUMI iOS ignores an environment whose version it doesn't know (it uses defaults).
 //
 // AUMI Together's own setups are JSON, { type:"aumi.setup", environmentVersion:"2.0", ... }:
 // ENVIRONMENT_VERSION 2.0, because they are very different from AUMI iOS environments.
@@ -24,11 +26,13 @@ import {
 
 export const SETUP_TYPE = 'aumi.setup';
 export const SETUP_FORMAT_VERSION = 1;
-/** AUMI Together's environment version (AUMI iOS is at 1.1). */
+/** AUMI Together's environment version (AUMI iOS rel2.2.3 is at 1.2). */
 export const ENVIRONMENT_VERSION = '2.0';
 /** Environment versions of AUMI iOS that can be read, and the one written for it. */
-export const IOS_ENVIRONMENT_VERSIONS = ['1.0', '1.1'];
-const IOS_ENVIRONMENT_VERSION = '1.1';
+export const IOS_ENVIRONMENT_VERSIONS = ['1.0', '1.1', '1.2'];
+const IOS_ENVIRONMENT_VERSION = '1.2';
+/** AUMI iOS PoseDetector.h defaults. */
+export const POSE_DEFAULTS = Object.freeze({ learning: 0.05, matching: 0.15, enhance: false });
 const LEGACY_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'];
 
 /** Environments.m -defaultEnvironmentsDict, used to fill gaps in old files. */
@@ -45,7 +49,7 @@ export const LEGACY_ENV_DEFAULTS = Object.freeze({
   backgroundColor: '0.800,0.8000,0.000,1.0', backgroundImageName: '', backgroundHiImageName: '',
   midiChannel: 0, midiProgram: 0, midiOffDelay: 0.2,
   cutoffTime: 0.0, dwell: 0, monophonic: 0,
-  useVelocity: 0, lowVelocity: 0.15, highVelocity: 1.0,
+  useVelocity: 0, lowVelocity: 0.95, highVelocity: 1.0, // rel2.2.3 default low velocity 0.95
   recordMovementLog: 0, recordEventLog: 0,
   trackerType: 0, hideVideo: 0, cameraFrontBack: 0, cameraPreset: 1,
   actionType: 0, quantBPM: 120.0, quantSPB: 1, echos: 0, cNotes: 0,
@@ -204,7 +208,8 @@ export function legacyToSetup(dict, fileName = '') {
     warnings.push(`Unknown environment version "${envVersion}"; using AUMI defaults for the environment.`);
     envIn = {};
   }
-  const env11 = envVersion === '1.1' && dict.environment && IOS_ENVIRONMENT_VERSIONS.includes(envVersion);
+  const env11 = Boolean(dict.environment) && ['1.1', '1.2'].includes(envVersion); // 1.1 camera fields and later
+  const env12 = Boolean(dict.environment) && envVersion === '1.2';
   const E = { ...LEGACY_ENV_DEFAULTS, ...envIn };
   if (num(E.midiOffDelay, 0) === 0) E.midiOffDelay = 0.2; // Environment.m does this too
 
@@ -270,6 +275,12 @@ export function legacyToSetup(dict, fileName = '') {
         // how gently the motion tracker's cursor follows motion (0 = not at all); AUMI 1.1 "smooth"
         smoothing: env11 && E.smooth !== undefined ? Math.min(0.95, Math.max(0, num(E.smooth, 0))) : 0.3,
         colorRange: 4, // new: how close a color must be to a tracked color (1–8)
+        // AUMI iOS pose tracker (environment 1.2); kept for setups, not used here yet. 0 means default.
+        pose: {
+          learning: env12 && num(E.pose_learning_sensitivity, 0) ? num(E.pose_learning_sensitivity, 0) : POSE_DEFAULTS.learning,
+          matching: env12 && num(E.pose_matching_sensitivity, 0) ? num(E.pose_matching_sensitivity, 0) : POSE_DEFAULTS.matching,
+          enhance: env12 ? bool(E.pose_enhance) : POSE_DEFAULTS.enhance,
+        },
       },
     },
     camera: {
@@ -320,6 +331,10 @@ export function legacyToSetup(dict, fileName = '') {
     },
     logging: { movement: false, events: false }, // AUMI never restores recording on load (Setup -adjustSetup)
   };
+  if (setup.tracker.type === 'pose') {
+    warnings.push('The Pose tracker (AUMI iOS 2.2.3) is not in AUMI Together yet; using the Motion tracker. Its pose settings are kept.');
+    setup.tracker.type = 'motion';
+  }
   return { setup: makeSafe(setup), warnings, legacy: dict };
 }
 
@@ -395,6 +410,9 @@ export function setupToLegacyDict(setup) {
     cameraRotation: s.camera.rotate === 180 ? 1 : 0, // AUMI iOS rotates 0° or 180° only
     cameraMirror: s.camera.mirror ? 0 : 1,
     smooth: s.tracker.params.smoothing ?? 0,
+    pose_learning_sensitivity: s.tracker.params.pose?.learning ?? POSE_DEFAULTS.learning,
+    pose_matching_sensitivity: s.tracker.params.pose?.matching ?? POSE_DEFAULTS.matching,
+    pose_enhance: Boolean(s.tracker.params.pose?.enhance),
     cameraPreset: s.camera.preset,
     actionType: enumIndex(ACTIONS, s.timing.action),
     quantBPM: s.timing.bpm,

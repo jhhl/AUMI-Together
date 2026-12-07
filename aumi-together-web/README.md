@@ -10,7 +10,7 @@ except audio/camera/DOM, in Node (which is how they are tested).
 
 ```bash
 npm run serve        # then open http://localhost:8765/public/index.html
-npm test             # 55 tests, Node 18+
+npm test             # 56 tests, Node 18+
 ```
 
 `npm run serve` is `tools/serve.mjs`: it serves the folder without caching and relays AUMI
@@ -26,10 +26,13 @@ work; for *More…*, give it the same relay, or have the instrument site send
 AUMI Together's setups are JSON with `environmentVersion: "2.0"` (`ENVIRONMENT_VERSION`), since
 they are very different from AUMI iOS environments. Reading a setup checks its version:
 - AUMI Together JSON: 2.x; another major version is read as far as possible, with a warning.
-- AUMI iOS plist: setup versions 1.0–1.5, environment 1.0 (`cameraFrontBack`) or 1.1 (AUMI iOS
-  2.2: `cameraWhich`, `cameraRotation` 0°/180°, `cameraMirror`, `smooth`, `boxFraction`). As
-  AUMI iOS does, an unknown environment version gets the default environment.
-- *Save for AUMI iOS* writes setup 1.5 with environment 1.1 (AUMI iOS ignores environments it
+- AUMI iOS plist (AUMI Together follows AUMI iOS branch `rel2.2.3`): setup versions 1.0–1.5,
+  environment 1.0 (`cameraFrontBack`), 1.1 (`cameraWhich`, `cameraRotation` 0°/180°,
+  `cameraMirror`, `smooth`, `boxFraction`) or 1.2 (adds the pose tracker's
+  `pose_learning_sensitivity`, `pose_matching_sensitivity`, `pose_enhance`). As AUMI iOS does,
+  an unknown environment version gets the default environment. Setups using the Pose tracker
+  open with the Motion tracker (no pose tracker here yet); their pose settings are kept.
+- *Save for AUMI iOS* writes setup 1.5 with environment 1.2 (AUMI iOS ignores environments it
   doesn't know), plus `cameraFrontBack` for older AUMI versions.
 
 ## Screens, like AUMI for iOS
@@ -159,8 +162,9 @@ An `.aumiinst` archive that contains an instrument file uses it instead of the n
 - `Solfeggio/` was in AUMI's `Sounds/` but not in `instrumentslist.plist`; the index tool generated a melodic instrument file for it.
 - *More…* needs the download relay (`npm run serve`) unless the instrument site sends CORS headers.
 - AIMetadata `notes` (remapping files to notes and names) is not read yet.
-- The earlier ports (timing, chords, layouts, trackers) followed the 2021 `master` of AUMI iOS; the
-  current code is on its `develop` branch (2.2.3, 2024), which this round started from.
+- AUMI Together is based on AUMI iOS branch `rel2.2.3`. The earlier ports (timing, chords,
+  layouts, trackers) followed the 2021 `master` and still need checking against `rel2.2.3`
+  (memory sequencer, new sound-order patterns, Slendro scale, velocity, pose tracker).
 - The EXS reader has only been tested against a synthetic file, not a real Logic instrument.
 - Trackers run on the main thread; they are DOM-free so they can move into a Worker (*WebWorker structure*). The motion tracker takes about 1 ms per frame with 50 spots and 5 ms with 400.
 - AUMI's 12 color-set preset buttons and the "Color Box" color-reduction view are not there yet.

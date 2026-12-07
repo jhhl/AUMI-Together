@@ -90,11 +90,26 @@ test('AUMI iOS environment 1.1: camera name, rotation, mirror, smooth, box size,
   assert.equal(setup.layout.gap, 0.525);
   assert.equal(setup.layout.macro, 'semicircle');
   const back = setupToLegacyDict(setup);
-  assert.equal(back.environment.version, '1.1');
+  assert.equal(back.environment.version, '1.2');
   assert.deepEqual([back.environment.instrumentLayout, back.environment.cameraRotation, back.environment.cameraMirror, back.environment.cameraWhich, back.environment.boxFraction],
     [4, 1, 1, 'Back Camera', 0.5]);
   const named = legacyToSetup({ version: '1.5', environment: { version: '1.1', cameraWhich: 'FaceTime HD Camera' } }).setup;
   assert.equal(named.camera.label, 'FaceTime HD Camera');
   const v10 = legacyToSetup({ version: '1.4', environment: { version: '1.0', cameraFrontBack: 1, cameraRotation: 1 } }).setup;
   assert.deepEqual([v10.camera.facing, v10.camera.rotate, v10.camera.mirror], ['environment', 0, false], '1.0 has no rotation field');
+});
+
+test('AUMI iOS rel2.2.3 environment 1.2: pose settings kept, pose tracker falls back to motion', () => {
+  const { setup, warnings } = legacyToSetup({
+    version: '1.5', instrumentName: 'Piano',
+    environment: { version: '1.2', trackerType: 5, pose_learning_sensitivity: 0.1, pose_matching_sensitivity: 0, pose_enhance: 1, cameraRotation: 1 },
+  });
+  assert.match(warnings.join(), /Pose/);
+  assert.equal(setup.tracker.type, 'motion');
+  assert.deepEqual(setup.tracker.params.pose, { learning: 0.1, matching: 0.15, enhance: true }, '0 means the default');
+  assert.equal(setup.camera.rotate, 180, '1.2 keeps the 1.1 camera fields');
+  const env = setupToLegacyDict(setup).environment;
+  assert.deepEqual([env.version, env.pose_learning_sensitivity, env.pose_matching_sensitivity, env.pose_enhance], ['1.2', 0.1, 0.15, true]);
+  assert.equal(defaultSetup().sound.lowVelocity, 0.95, 'rel2.2.3 default');
+  assert.deepEqual(legacyToSetup({ version: '1.5', environment: { version: '1.1' } }).setup.tracker.params.pose, { learning: 0.05, matching: 0.15, enhance: false });
 });
