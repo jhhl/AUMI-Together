@@ -27,7 +27,7 @@ export const TRACKER_INFO = [
     help: 'The Motion tracker with four sound areas around the center: up, right, down and left (the first four sounds of the instrument, in its sound order). Moving pushes the cursor out from the center into an area. When the motion drops below the Still Below limit, the cursor glides back to the middle over the return time, so you can see it reset. (AUMI iOS "REL" instruments.)' },
   { id: 'pointer', title: 'Touch', icon: '👆', alt: 'Play with a finger, mouse or head-pointer', legacy: 'finger',
     options: [],
-    help: 'The cursor follows your finger, mouse or any pointing device. No video is used; the background color is shown. (AUMI "finger" tracker.)' },
+    help: 'The cursor follows your finger, mouse or any pointing device. No video is used; the background color is shown. (AUMI "finger" tracker.) Touch also works with every other tracker: while a finger or mouse button is down, it moves the cursor and the camera is ignored; when you let go, the camera tracker carries on from there.' },
 ];
 
 /** AUMI's ranges for tracker settings (VideoOptionsViewController). */
@@ -106,7 +106,7 @@ function matchSpot(prev, cur, width, x, y) {
 
 export class MotionTracker {
   constructor(params = {}) { this.reset(); this.configure(params); }
-  configure({ features = 50, minDist = 4, sensitivity = 0.5, multiplier = 1, smoothing = 0.3 } = {}) {
+  configure({ features = 50, minDist = 4, sensitivity = 0.5, multiplier = 1, smoothing = 0 } = {}) {
     Object.assign(this, { features, minDist, sensitivity, multiplier, smoothing });
     this.spots = this.spots?.slice(0, features) ?? [];
   }

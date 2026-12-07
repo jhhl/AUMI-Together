@@ -299,7 +299,7 @@ export function legacyToSetup(dict, fileName = '') {
         colorDebug: bool(E.colorDebug),
         showFeatures: bool(E.showFeatures),
         // how gently the motion tracker's cursor follows motion (0 = not at all); AUMI 1.1 "smooth"
-        smoothing: env11 && E.smooth !== undefined ? Math.min(0.95, Math.max(0, num(E.smooth, 0))) : 0.3,
+        smoothing: env11 && E.smooth !== undefined ? Math.min(0.95, Math.max(0, num(E.smooth, 0))) : 0, // off by default, as AUMI iOS
         colorRange: 4, // new: how close a color must be to a tracked color (1–8)
         // Relative tracker: seconds to glide back, and how little motion counts as still
         returnTime: env20 ? Math.min(0.2, Math.max(0.1, num(E.relativeReturnTime, RELATIVE_DEFAULTS.returnTime))) : RELATIVE_DEFAULTS.returnTime,

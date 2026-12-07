@@ -486,25 +486,40 @@ surface.addEventListener('pointerdown', (e) => {
     resizing = true; resizeSpanTo(x, y); return;
   }
   if (state.silent) return;
-  const [x, y] = norm(e);
-  if (state.setup.tracker.type === 'pointer') { state.activeArea = null; moveCursor(x, y); return; }
-  // "You can put the Cursor anywhere on the screen with a single touch" (AUMI instructions)
-  if (state.tracker?.cursor) { state.tracker.cursor = { x, y }; moveCursor(x, y); }
+  // Touch is always on, whatever the tracker: while a finger (or mouse button) is down, it moves
+  // the cursor and the camera tracker's events are not used (AUMI iOS)
+  touches.add(e.pointerId);
+  touchAt(...norm(e), true);
 });
+const touches = new Set(); // pointers down on the play surface
+/** Move the cursor by touch; a camera tracker carries on from there when the touch ends. */
+function touchAt(x, y, down = false) {
+  if (down) state.activeArea = null; // a new touch plays the area under it again
+  if (state.tracker?.cursor) state.tracker.cursor = { x, y }; // "put the Cursor anywhere with a single touch" (AUMI instructions)
+  moveCursor(x, y);
+}
+const touching = () => touches.size > 0;
 surface.addEventListener('pointermove', (e) => {
   if (lockHold) {
     const [x, y] = norm(e);
     if (Math.hypot(x - lockHold.x, y - lockHold.y) > LOCK_HOLD_SLOP) cancelLockHold();
   }
   if (resizing) { resizeSpanTo(...norm(e)); return; }
-  if (!state.silent && state.setup.tracker.type === 'pointer' && (e.buttons || e.pointerType === 'mouse')) moveCursor(...norm(e));
+  if (state.silent) return;
+  if (touches.has(e.pointerId)) touchAt(...norm(e));
+  else if (state.setup.tracker.type === 'pointer' && e.pointerType === 'mouse' && !touching()) moveCursor(...norm(e)); // Touch tracker: the mouse plays without a click
 });
+const endTouch = (e) => {
+  if (!touches.delete(e.pointerId) || touching()) return;
+  // Touch tracker: lifting the finger leaves the area; a camera tracker takes over again
+  if (state.setup.tracker.type === 'pointer' && state.activeArea) { engine.exit(state.activeArea.slot); state.activeArea = null; }
+};
 const endResize = () => { cancelLockHold(); if (resizing) { resizing = false; relayout(); } };
-surface.addEventListener('pointercancel', endResize);
-surface.addEventListener('pointerup', () => {
+surface.addEventListener('pointercancel', (e) => { endResize(); endTouch(e); });
+surface.addEventListener('pointerup', (e) => {
   cancelLockHold();
   if (resizing) { resizing = false; relayout(); return; }
-  if (state.setup.tracker.type === 'pointer' && state.activeArea) { engine.exit(state.activeArea.slot); state.activeArea = null; }
+  endTouch(e);
 });
 surface.addEventListener('dblclick', (e) => {
   if (!['color', 'distance'].includes(state.setup.tracker.type) || !state.lastFrame) return;
@@ -528,7 +543,7 @@ function frame(t) {
       state.lastFrame = f;
       const r = state.tracker.process(f);
       state.debug = r.debug ?? null;
-      if (r.objects?.length) moveCursor(r.objects[0].x, r.objects[0].y, t);
+      if (r.objects?.length && !touching()) moveCursor(r.objects[0].x, r.objects[0].y, t); // a touch takes priority
     }
   }
   draw();
@@ -1121,7 +1136,7 @@ function buildCamera(body) {
   const R = TRACKER_RANGES;
   const optionFields = {
     multiplier: () => slider(controls, 'tracker.multiplier', { ...R.multiplier, value: c.multiplier, fmt: (v) => `${v.toFixed(1)}×`, onInput: (v) => { c.multiplier = v; configureTracker(); } }),
-    smoothing: () => slider(controls, 'tracker.smoothing', { ...R.smoothing, value: p.smoothing ?? 0.3, fmt: pct, onInput: (v) => { p.smoothing = v; configureTracker(); } }),
+    smoothing: () => slider(controls, 'tracker.smoothing', { ...R.smoothing, value: p.smoothing ?? 0, fmt: pct, onInput: (v) => { p.smoothing = v; configureTracker(); } }),
     features: () => slider(controls, 'tracker.features', { ...R.features, value: p.features, fmt: (v) => `${v}`, onInput: (v) => { p.features = v; configureTracker(); } }),
     minDist: () => slider(controls, 'tracker.minDist', { ...R.minDist, value: p.minDist, fmt: (v) => `${v}`, onInput: (v) => { p.minDist = v; configureTracker(); } }),
     sensitivity: () => slider(controls, 'tracker.sensitivity', { ...R.sensitivity, value: Math.min(3, p.sensitivity), fmt: (v) => v.toFixed(1), onInput: (v) => { p.sensitivity = v; configureTracker(); } }),

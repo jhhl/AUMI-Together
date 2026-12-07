@@ -93,6 +93,8 @@ test('AUMI iOS environment 1.1: camera name, rotation, mirror, smooth, box size,
   assert.deepEqual(warnings, []);
   assert.deepEqual([setup.camera.facing, setup.camera.rotate, setup.camera.mirror, setup.camera.label], ['environment', 180, false, '']);
   assert.equal(setup.tracker.params.smoothing, 0.5);
+  assert.equal(defaultSetup().tracker.params.smoothing, 0, 'smoothing is off by default');
+  assert.equal(legacyToSetup({ version: '1.5', environment: { version: '1.0' } }).setup.tracker.params.smoothing, 0);
   assert.equal(setup.layout.gap, 0.525);
   assert.equal(setup.layout.macro, 'semicircle');
   const back = setupToLegacyDict(setup);
