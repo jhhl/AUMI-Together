@@ -21,7 +21,8 @@ export class SearchSortList {
    * @param {string} o.label accessible name
    * @param {(item)=>string[]} o.searchFields
    * @param {{id,title,compare,desc?}[]} o.sorts
-   * @param {{id,title,test}[]} [o.filters]
+   * @param {{id,title,test,row?}[]} [o.filters] toggle chips, one row per `row` value; an item is
+   *   shown when it passes any pressed chip's test, and every item when no chip is pressed
    * @param {(item)=>HTMLElement} o.render
    * @param {(item)=>string} o.key
    * @param {(item)=>void} o.onSelect
@@ -30,7 +31,7 @@ export class SearchSortList {
     this.o = o;
     this.items = [];
     this.selectedKey = null;
-    this.state = { query: '', sort: o.sorts[0].id, filter: null, desc: false };
+    this.state = { query: '', sort: o.sorts[0].id, filters: new Set(), desc: false };
     this.el = document.createElement('div');
     this.el.className = 'sslist';
 
@@ -58,22 +59,26 @@ export class SearchSortList {
     this.el.append(bar);
 
     if (o.filters?.length) {
-      const chips = document.createElement('div');
-      chips.className = 'sslist-chips';
-      chips.setAttribute('role', 'group');
-      chips.setAttribute('aria-label', `Filter ${o.label}`);
-      const all = [{ id: null, title: 'All' }, ...o.filters];
-      for (const f of all) {
-        const c = Object.assign(document.createElement('button'), { type: 'button', textContent: f.title, className: 'chip' });
-        c.setAttribute('aria-pressed', String(f.id === null));
-        c.addEventListener('click', () => {
-          this.state.filter = f.id;
-          chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === c)));
-          this.refresh();
-        });
-        chips.append(c);
+      const rows = [...new Set(o.filters.map((f) => f.row ?? ''))];
+      for (const row of rows) {
+        const chips = document.createElement('div');
+        chips.className = 'sslist-chips';
+        chips.setAttribute('role', 'group');
+        chips.setAttribute('aria-label', row ? `Show ${row}` : `Filter ${o.label}`);
+        for (const f of o.filters.filter((x) => (x.row ?? '') === row)) {
+          const c = Object.assign(document.createElement('button'), { type: 'button', textContent: f.title, className: 'chip' });
+          c.dataset.filter = f.id;
+          c.setAttribute('aria-pressed', 'false');
+          c.addEventListener('click', () => {
+            const on = !this.state.filters.has(f.id);
+            if (on) this.state.filters.add(f.id); else this.state.filters.delete(f.id);
+            c.setAttribute('aria-pressed', String(on));
+            this.refresh();
+          });
+          chips.append(c);
+        }
+        this.el.append(chips);
       }
-      this.el.append(chips);
     }
 
     this.list = document.createElement('ul');
@@ -92,7 +97,8 @@ export class SearchSortList {
 
   refresh() {
     const sort = this.o.sorts.find((s) => s.id === this.state.sort);
-    const filter = this.o.filters?.find((f) => f.id === this.state.filter)?.test;
+    const tests = (this.o.filters ?? []).filter((f) => this.state.filters.has(f.id)).map((f) => f.test);
+    const filter = tests.length ? (it) => tests.some((t) => t(it)) : null;
     const shown = querySortItems(this.items, {
       query: this.state.query, searchFields: this.o.searchFields, sort: { ...sort, desc: this.state.desc }, filter,
     });

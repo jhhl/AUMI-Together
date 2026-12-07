@@ -53,7 +53,7 @@ export const CONTROL_DEFS = [
 
   // ---- Instruments
   { id: 'inst.list', group: 'Instruments', icon: '🎹', title: 'Instruments', alt: 'Choose the instrument to play',
-    help: 'Built-in AUMI instruments and anything you imported, with their AUMI icons. Search by name, tag or type; sort by AUMI order, name, type or number of sounds. ♫ melodic, 🥁 percussive, 🔁 loops, 😀 your own instruments.' },
+    help: 'Built-in AUMI instruments and anything you imported, with their AUMI icons. Search by name, tag or type; sort by AUMI order, name, type or number of sounds. The buttons above the list show only those types: AUMI instruments on the first row, your own (user melodic, user percussive, user loop, user relative) on the second. Press more than one to see several types; with none pressed, every instrument is listed. ♫ melodic, 🥁 percussive, 🔁 loops, 😀 your own instruments.' },
   { id: 'sound.volume', group: 'Instruments', title: 'Volume', alt: 'Overall volume', help: 'Master volume, 0 to 200%.' },
   { id: 'timing.cutoff', group: 'Instruments', title: 'Cutoff Time', alt: 'Stop sounds after this many seconds (0 = off)', help: 'Shortens long sounds. 0 lets them ring.' },
   { id: 'timing.polyphony', group: 'Instruments', title: 'Polyphony', alt: 'Let sounds overlap or play one at a time',

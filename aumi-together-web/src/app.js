@@ -869,7 +869,6 @@ function buildLooks(body) {
 
 let instList; let cacheInfo;
 function initInstrumentList() {
-  const dits = [...new Set(DITS.map((d) => d.replace('user-', '')))];
   const typeIcon = (i) => DIT_ICONS[DITS.indexOf(i.dit)] ?? '';
   instList = new SearchSortList({
     label: 'Instruments',
@@ -881,8 +880,14 @@ function initInstrumentList() {
       { id: 'name', title: 'Name', compare: (a, b) => a.metadata.name.localeCompare(b.metadata.name) },
       { id: 'size', title: 'Number of sounds', compare: (a, b) => a.count - b.count },
     ],
-    filters: [...dits.map((d) => ({ id: d, title: d === 'midi' ? 'MIDI' : `${DIT_ICONS[DITS.indexOf(d)]} ${d}`, test: (i) => i.dit.replace('user-', '') === d })),
-      { id: 'mine', title: '😀 mine', test: (i) => i.user }],
+    // toggle chips (none pressed = every instrument): AUMI's types on one row, your own on the next.
+    // AUMI's own ⇔ instruments are the Relative tracker now; imported user-relative ones remain.
+    filters: DITS.filter((d) => d !== 'relative').map((d) => ({
+      id: d,
+      row: d.startsWith('user-') ? 'your instruments' : 'AUMI instruments',
+      title: d === 'midi' ? 'MIDI' : `${DIT_ICONS[DITS.indexOf(d)]} ${d.replace('user-', 'user ')}`,
+      test: (i) => i.dit === d,
+    })),
     // AUMI iOS rows: "icon name" (the icon from instrumentslist.plist), type underneath
     render: (i) => el('div', { className: 'item' },
       el('span', { className: 'ic', textContent: i.metadata.icon || typeIcon(i) }),
