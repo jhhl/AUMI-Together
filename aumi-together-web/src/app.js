@@ -184,6 +184,7 @@ function applySetup(input, { warnings = [], label = '' } = {}) {
   if (!Array.isArray(input?.timing?.chordNotes)) Object.assign(s.timing, chordFromLegacy(s.timing.chord));
   scheduler.setTiming(s.timing);
   applyCamera();
+  syncLooksLabel(); // now, not after the instrument has loaded
   s.tracker.type = { finger: 'pointer' }[s.tracker.type] ?? s.tracker.type;
   setTracker(s.tracker.type, { fromSetup: true });
   const inst = findInstrument(s.instrument) ?? state.builtins[0];
@@ -578,9 +579,24 @@ function toggleLayoutLock() {
   syncLooksLabel();
   status(state.setup.layout.lock ? 'Layout locked 🔒' : 'Layout unlocked', 3000);
 }
+const LOCK_SVG = '<svg viewBox="0 0 22 18" width="1.25em" height="1.05em"><path d="M7.5 8V5.5a3.5 3.5 0 0 1 7 0V8" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="4.5" y="8" width="13" height="9" rx="2" fill="currentColor"/></svg>'; // shackle closed, solid body
+const UNLOCK_SVG = '<svg viewBox="0 0 22 18" width="1.25em" height="1.05em"><path d="M12 8V4.5a3.5 3.5 0 0 1 7 0V6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="1.5" y="8.5" width="12.5" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>'; // shackle swung open, hollow body
+let looksLockSwitch = null; // the Lock switch on the Looks screen, while it is open
 function syncLooksLabel() {
-  const t = playButtons.looks?.querySelector('.ctl-title');
-  if (t) t.textContent = state.setup.layout.lock ? 'Looks 🔒' : 'Looks 🔓';
+  const locked = Boolean(state.setup.layout.lock);
+  const b = playButtons.looks;
+  const t = b?.querySelector('.ctl-title');
+  if (t) {
+    // drawn padlocks: Apple's 🔓 emoji looks almost the same as 🔒 at button size
+    t.textContent = 'Looks ';
+    const icon = document.createElement('span');
+    icon.className = `lock-icon ${locked ? 'locked' : 'unlocked'}`;
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = locked ? LOCK_SVG : UNLOCK_SVG;
+    t.append(icon);
+  }
+  if (b) b.setAttribute('aria-description', locked ? 'The sound area layout is locked' : 'The sound area layout is unlocked');
+  looksLockSwitch?.set(locked);
 }
 
 const surface = $('#surface');
@@ -1095,6 +1111,7 @@ function buildLooks(body) {
   const spanW = slider(controls, 'layout.spanW', { min: 0.1, max: 1, step: 0.01, value: s.layout.span.w, fmt: pct, onInput: (v) => { s.layout.span.w = v; relayout(); } });
   const spanH = slider(controls, 'layout.spanH', { min: 0.1, max: 1, step: 0.01, value: s.layout.span.h, fmt: pct, onInput: (v) => { s.layout.span.h = v; relayout(); } });
   const lock = toggle(controls, 'layout.lock', s.layout.lock, (v) => { s.layout.lock = v; saveLastSetup(); syncLooksLabel(); });
+  looksLockSwitch = lock; // kept in step when a gesture locks or unlocks
   const video = toggle(controls, 'looks.video', !s.camera.hideVideo, (v) => { s.camera.hideVideo = !v; });
   const names = toggle(controls, 'layout.names', s.layout.showNames, (v) => { s.layout.showNames = v; drawPreview(); });
 
@@ -1140,7 +1157,7 @@ function buildLooks(body) {
     [layoutRow, gap, names, lock, video, spanW, spanH],
   ));
   requestAnimationFrame(() => sync());
-  return { closed: () => rebuild() };
+  return { closed: () => { looksLockSwitch = null; rebuild(); } };
 }
 
 // ---- Instruments (ConfigViewiPad)

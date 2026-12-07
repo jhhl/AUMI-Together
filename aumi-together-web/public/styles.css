@@ -183,3 +183,6 @@ h2 { font-size: .95rem; margin: 8px 0 0; color: var(--muted); }
 #playbuttons, #tabbar { transition: opacity .5s, visibility .5s; }
 body.gui-hidden #playbuttons, body.gui-hidden #tabbar { opacity: 0; visibility: hidden; }
 body.gui-hidden .view { bottom: 0; }
+
+/* Looks button: drawn padlock (locked: closed and solid; unlocked: shackle open, hollow) */
+.lock-icon svg { vertical-align: -0.18em; }

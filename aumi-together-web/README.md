@@ -61,7 +61,8 @@ The interface is screen based, not menu based, following the iOS app:
     with a half-second fade. Escape also shows them again.
   - **Holding a Shift-click for 3 seconds** (without moving) locks or unlocks the layout, so it
     can't be resized by accident (also the *Lock* switch on Looks).
-    The Looks button reads **Looks 🔒** while locked and **Looks 🔓** while unlocked.
+    The Looks button shows a closed, solid padlock while locked and an open, hollow one while
+    unlocked (the default). They are drawn, not emoji: Apple's 🔓 looks almost like 🔒 when small.
   With touch (an iPad, a touch screen; AUMI iOS touchDown/touchMoved with two touches):
   - **Two fingers** set the size of the active area: |x₁ − x₂| wide and |y₁ − y₂| high, still
     centered, so the fingers mark opposite corners. Not while the layout is locked; the first
