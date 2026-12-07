@@ -40,6 +40,7 @@ import {
 import { ControlRegistry, setIcon } from './ui/controls.js';
 import { CONTROL_DEFS } from './ui/controlDefs.js';
 import { SearchSortList } from './ui/searchList.js';
+import { setupName, nameSetup, saveSetup, renameSetup, deleteSetup } from './storage/setupLibrary.js';
 import { ColorPicker, parseHex, withAlpha, withColor } from './ui/colorPicker.js';
 import { el, segmented, slider, toggle, select, textField } from './ui/widgets.js';
 
@@ -171,8 +172,15 @@ function rebuild() {
 
 // ---------------------------------------------------------------- setup
 
-function applySetup(input, { warnings = [], label = '' } = {}) {
+function applySetup(input, { warnings = [], label = '', checkSaved = true } = {}) {
   const setup = normalizeSetup(input); // setups saved by older versions lack newer fields (e.g. layout.gap)
+  // is this a setup saved in this browser? (then Save updates it; Rename and Delete act on it)
+  savedAs = null;
+  if (checkSaved) {
+    setupsStore.get(setup.metadata.name).then((x) => {
+      if (x && state.setup === setup) { savedAs = setup.metadata.name; refreshSetupView(); }
+    }).catch(() => { /* no IndexedDB */ });
+  }
   if (input?.camera && input.camera.mirror === undefined) setup.camera.mirror = setup.camera.facing === 'user'; // AUMI: front camera only
   state.setup = setup;
   const s = setup;
@@ -212,6 +220,7 @@ async function openSetupFiles(files) {
       const { setup, warnings, format } = parseSetup(new Uint8Array(await f.arrayBuffer()), { fileName: f.name });
       await setupsStore.put(setup.metadata.name, setup);
       applySetup(setup, { warnings, label: `Opened "${setup.metadata.name}" (${format})` });
+      savedAs = setup.metadata.name;
     } catch (e) {
       status(`Could not read ${f.name}: ${e.message}`, 10000);
     }
@@ -1665,7 +1674,10 @@ function buildTiming(body) {
 
 // ---------------------------------------------------------------- Setup tab
 
-let setupList; let peopleFields = [];
+let setupList; let setupNameField = null; let setupButtons = {};
+// the saved setup the current one was loaded from or last saved as (Save updates it; Rename and
+// Delete act on it), or null when the current setup isn't saved in this browser
+let savedAs = null;
 function buildSetupView() {
   const v = $('#view-setup');
   const setupInput = el('input', { type: 'file', multiple: true, hidden: true, accept: '.aumi,.plist,.json' });
@@ -1682,29 +1694,62 @@ function buildSetupView() {
     render: (s) => el('div', { className: 'item' }, el('span', { className: 'ic', textContent: s.metadata.icon || '⚙️' }),
       el('span', {}, el('div', { className: 'nm', textContent: s.metadata.name }),
         el('div', { className: 'sub', textContent: [s.instrument.name, s.layout.macro, s.tracker.type, s.people.userName].filter(Boolean).join(' · ') }))),
-    onSelect: (s) => applySetup(structuredClone(s), { label: `Setup "${s.metadata.name}"` }),
+    onSelect: (s) => { applySetup(structuredClone(s), { label: `Setup "${s.metadata.name}"` }); savedAs = s.metadata.name; syncSetupButtons(); },
   });
-  peopleFields = ['userName'].map((k) => {
-    const f = textField(controls, `people.${k}`, state.setup.people[k], (val) => { state.setup.people[k] = val; saveLastSetup(); });
-    f.key = k;
-    return f;
+  // the setup's name: what Save saves it as (and, as in AUMI iOS, the player's name)
+  setupNameField = textField(controls, 'people.userName', state.setup.metadata.name, (val) => {
+    nameSetup(state.setup, val); saveLastSetup(); syncSetupButtons();
   });
+  setupNameField.input.addEventListener('input', () => syncSetupButtons());
+  setupNameField.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveCurrentSetup(); } });
+  const ask = (q) => confirm(q);
+  async function saveCurrentSetup() {
+    nameSetup(state.setup, setupName(setupNameField.input.value));
+    const r = await saveSetup(setupsStore, state.setup, { savedAs, confirm: ask });
+    if (!r) return;
+    savedAs = r.name; nameSetup(state.setup, r.name); saveLastSetup();
+    await refreshSetupList(); refreshSetupView();
+    status(`${r.created ? 'Saved' : 'Updated'} the setup "${r.name}" in this browser.`, 4000);
+  }
+  setupButtons = {
+    create: controls.button('setup.new', () => {
+      const s = defaultSetup(); nameSetup(s, 'New Setup');
+      applySetup(s, { label: 'New setup (not saved yet): name it and press Save.', checkSaved: false });
+      savedAs = null; refreshSetupView(); setupNameField.input.focus(); setupNameField.input.select();
+    }),
+    save: controls.button('setup.save', saveCurrentSetup),
+    rename: controls.button('setup.rename', async () => {
+      if (!savedAs) return;
+      const from = savedAs;
+      const to = await renameSetup(setupsStore, from, setupNameField.input.value, { confirm: ask });
+      if (!to) { status(setupName(setupNameField.input.value) === from ? 'Type the new name in the Name field first, then press Rename.' : 'Not renamed.', 5000); return; }
+      savedAs = to; nameSetup(state.setup, to); saveLastSetup();
+      await refreshSetupList(); refreshSetupView();
+      status(`Renamed "${from}" to "${to}".`, 4000);
+    }),
+    remove: controls.button('setup.delete', async () => {
+      if (!savedAs) return;
+      const name = savedAs;
+      if (!confirm(`Delete the saved setup "${name}" from this browser? This can't be undone (a downloaded copy is not affected). The setup in use now stays as it is.`)) return;
+      await deleteSetup(setupsStore, name);
+      savedAs = null;
+      await refreshSetupList(); refreshSetupView();
+      status(`Deleted the saved setup "${name}".`, 4000);
+    }),
+    download: controls.button('setup.download', () => download(`${setupName(state.setup.metadata.name)}.aumi`, writeSetupJSON(state.setup), 'application/json')),
+  };
   const logo = el('img', { className: 'logo', src: 'img/logo.png', alt: 'AUMI — Adaptive Use Musical Instruments' });
   const listField = controls.field('setup.list', setupList.el);
   listField.classList.add('stack');
   v.append(el('div', { className: 'scroll' },
     logo,
-    el('div', { className: 'people' }, ...peopleFields),
-    el('div', { className: 'row', style: 'margin:14px 0' },
+    el('div', { className: 'people' }, setupNameField),
+    el('div', { className: 'row setup-crud', style: 'margin:14px 0 6px' },
+      setupButtons.create, setupButtons.save, setupButtons.rename, setupButtons.remove),
+    el('div', { className: 'row', style: 'margin:0 0 14px' },
       controls.button('setup.open', () => setupInput.click()),
-      controls.button('setup.save', async () => {
-        const name = prompt('Setup name', state.setup.metadata.name);
-        if (!name) return;
-        state.setup.metadata.name = name; state.setup.metadata.uinames.default = name;
-        await setupsStore.put(name, structuredClone(state.setup)); refreshSetupList();
-        download(`${name}.aumi`, writeSetupJSON(state.setup), 'application/json');
-      }),
-      controls.button('setup.saveLegacy', () => download(`${state.setup.metadata.name}-ios.aumi`, writeLegacySetup(state.setup), 'application/x-plist')),
+      setupButtons.download,
+      controls.button('setup.saveLegacy', () => download(`${setupName(state.setup.metadata.name)}-ios.aumi`, writeLegacySetup(state.setup), 'application/x-plist')),
       setupInput),
     listField,
     el('div', { className: 'version', textContent: `AUMI Together prototype ${VERSION}` })));
@@ -1725,8 +1770,21 @@ async function loadDefaultSetup() {
 }
 
 function refreshSetupView() {
-  for (const f of peopleFields) f.set(state.setup.people[f.key]);
-  if (setupList) setupList.setSelected(state.setup.metadata.name);
+  setupNameField?.set(state.setup.metadata.name);
+  if (setupList) setupList.setSelected(savedAs);
+  syncSetupButtons();
+}
+
+/** Save says Update when it would save over the setup in use; Rename and Delete need a saved one. */
+function syncSetupButtons() {
+  const b = setupButtons;
+  if (!b.save) return;
+  const updating = savedAs && setupName(setupNameField.input.value) === savedAs;
+  b.save.querySelector('.ctl-title').textContent = updating ? 'Update' : 'Save';
+  b.rename.disabled = !savedAs || setupName(setupNameField.input.value) === savedAs;
+  b.remove.disabled = !savedAs;
+  b.remove.title = savedAs ? `Delete the saved setup "${savedAs}"` : 'Choose a saved setup in the list to delete it';
+  b.rename.title = savedAs ? `Rename "${savedAs}" to the name typed above` : 'Choose a saved setup in the list, type a new name above, then Rename';
 }
 
 async function refreshSetupList() {

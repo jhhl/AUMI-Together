@@ -45,6 +45,12 @@ The interface is screen based, not menu based, following the iOS app:
 
 - **Tab bar:** *Setup* (who is playing; load, save and choose setups), *Play AUMI*, *Instructions*
   (the help page, generated from the control registry). The tab images are AUMI's own.
+- **Setup page:** the *Name* field is the setup's name (and, as in AUMI iOS, its player's); there
+  is no separate name prompt. *New* starts from AUMI's defaults; *Save* saves under the Name in
+  this browser (it reads *Update* when that is the saved setup in use, and asks before replacing a
+  different one); *Rename* gives the saved setup in use the name typed; *Delete* removes it after
+  asking. Choosing a setup in the list opens it. *Load Setup*, *Download* (.aumi JSON) and
+  *Save for AUMI iOS* work with files. (`src/storage/setupLibrary.js`)
 - **Play AUMI:** the sound areas over the camera image, with AUMI's button column on the left:
   *Looks*, *Instruments*, *Sound Order* (only for instruments whose sounds can be reordered),
   *Camera & Trackers*, *Timing & Chords* open full screens (each with **Done**; Escape also closes them).
