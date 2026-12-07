@@ -18,7 +18,7 @@ export const TRACKER_INFO = [
     help: 'Puts the cursor on the face it finds (the browser\'s built-in face detector, in Chrome). When it cannot find a face it leaves the cursor where it is. Where there is no face detector, Motion is used instead.' },
   { id: 'color', title: 'Color', icon: '🎨', alt: 'Cursor follows a chosen color', legacy: 'color',
     options: ['colorRange', 'showFeatures', 'colorClear'],
-    help: 'Puts the cursor in the middle of the tracked color. Double-click (double-tap) the video on a colored object to add its color; do it again to add more shades. A bright sticker on a glove, hat or stick works well. Colors are stored as in AUMI iOS, so old setups keep their colors.' },
+    help: 'Puts the cursor in the middle of the biggest patch of the tracked color (other patches of it are ignored). Double-click (double-tap) the video on a colored object to add its color; do it again to add more shades. A bright sticker on a glove, hat or stick works well. Colors are stored as in AUMI iOS, so old setups keep their colors.' },
   { id: 'distance', title: 'Distance', icon: '↕️', alt: 'Color tracker where nearer moves the cursor up', legacy: 'distance',
     options: ['colorRange', 'showFeatures', 'colorClear'],
     help: 'Like Color, but up and down come from how big the colored area looks: move the object toward the camera to go up, away to go down. Left and right work as usual.' },
@@ -200,28 +200,65 @@ export class ColorTracker {
   }
   process({ data, width, height, time }) {
     const n = width * height;
-    let sx = 0; let sy = 0; let count = 0;
-    let minX = width; let minY = height; let maxX = 0; let maxY = 0;
+    const mask = new Uint8Array(n);
     const hits = [];
     for (let i = 0, j = 0; i < n; i++, j += 4) {
-      if (this.match[rgbToCode(data[j], data[j + 1], data[j + 2])]) {
-        const x = i % width; const y = (i / width) | 0;
-        sx += x; sy += y; count++;
-        if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
-        hits.push(i);
-      }
+      if (this.match[rgbToCode(data[j], data[j + 1], data[j + 2])]) { mask[i] = 1; hits.push(i); }
     }
-    if (count < n * this.minFraction) return { objects: [] };
-    const x = sx / count / width;
-    // Distance tracker: a bigger area (nearer the camera) puts the cursor higher
-    const y = this.distance ? 1 - Math.min(1, Math.sqrt(count / n) * 2.5) : sy / count / height;
+    if (hits.length < n * this.minFraction) return { objects: [] };
+    // AUMI ColorTracker: the cursor goes to the middle of the biggest connected patch of the color
+    // (-tagAreas: / -biggestAreaOfThatColor:), not the average of every matching pixel
+    const blob = biggestBlob(mask, width, height);
+    const x = (blob.minX + blob.maxX + 1) / 2 / width;
+    // Distance tracker: a bigger patch (nearer the camera) puts the cursor higher
+    const y = this.distance ? 1 - Math.min(1, Math.sqrt(blob.count / n) * 2.5) : (blob.minY + blob.maxY + 1) / 2 / height;
     const prev = this.last ?? { x, y };
     this.last = { x, y };
     return {
-      objects: [{ id: 0, x, y, dx: x - prev.x, dy: y - prev.y, size: count / n, confidence: Math.min(1, count / (n * 0.02)), time }],
-      debug: { box: { x: minX / width, y: minY / height, w: (maxX - minX) / width, h: (maxY - minY) / height }, area: { hits, width, height } },
+      objects: [{ id: 0, x, y, dx: x - prev.x, dy: y - prev.y, size: blob.count / n, confidence: Math.min(1, blob.count / (n * 0.02)), time }],
+      debug: { box: { x: blob.minX / width, y: blob.minY / height, w: (blob.maxX - blob.minX) / width, h: (blob.maxY - blob.minY) / height }, area: { hits, width, height } },
     };
   }
+}
+
+/**
+ * The biggest 8-connected patch of a 0/1 mask (AUMI ColorTracker -tagAreas:, which first fills
+ * single pixels that are surrounded on all 8 sides). Mutates the mask.
+ * @returns {{count:number, minX:number, minY:number, maxX:number, maxY:number}}
+ */
+export function biggestBlob(mask, width, height) {
+  const around = [-width - 1, -width, -width + 1, -1, 1, width - 1, width, width + 1];
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      if (!mask[i] && around.every((d) => mask[i + d])) mask[i] = 1;
+    }
+  }
+  let best = { count: 0, minX: 0, minY: 0, maxX: width - 1, maxY: height - 1 };
+  const stack = [];
+  for (let start = 0; start < mask.length; start++) {
+    if (mask[start] !== 1) continue;
+    const b = { count: 0, minX: width, minY: height, maxX: 0, maxY: 0 };
+    mask[start] = 2; stack.push(start);
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % width; const y = (i / width) | 0;
+      b.count++;
+      if (x < b.minX) b.minX = x; if (x > b.maxX) b.maxX = x; if (y < b.minY) b.minY = y; if (y > b.maxY) b.maxY = y;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= height) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= width) continue;
+          const k = yy * width + xx;
+          if (mask[k] === 1) { mask[k] = 2; stack.push(k); }
+        }
+      }
+    }
+    if (b.count > best.count) best = b;
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------- face

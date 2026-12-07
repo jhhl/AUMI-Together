@@ -56,8 +56,10 @@ export class SoundEngine {
   /**
    * A cursor entered a slot.
    * @param {object} slot
-   * @param {{speed?:number, vel?:number, duration?:number}} [info]
+   * @param {{speed?:number, vel?:number, duration?:number, chord?:number}} [info]
    *   speed in screen-units/sec gives the velocity, unless vel (0..1) is given (scheduled notes).
+   *   chord: which note of a chord this is (0 = the root); mono only cuts sounds on the root,
+   *   so a chord's notes don't cut each other off (AUMISynth -playTarget: iota).
    *   duration (s): release sustaining sounds and MIDI notes after this long; without it they
    *   are released by exit().
    * onEnd(): called once when the sound has finished (or at once if nothing plays).
@@ -85,13 +87,18 @@ export class SoundEngine {
       if (this.ctx.currentTime - requested > 0.35) return end(); // too late to be musical
     }
     if (buffer === SILENCE) return end();
-    if (this.opts.polyphony === 'mono' || this.opts.polyphony === 'splice') this.#stopAll(this.opts.polyphony === 'splice' ? 0.12 : 0.03);
+    if ((this.opts.polyphony === 'mono' || this.opts.polyphony === 'splice') && !info.chord) this.#stopAll(this.opts.polyphony === 'splice' ? 0.12 : 0.03);
     const v = this.#voice(slot, entry, buffer, vel, end);
     if (info.duration && v?.sustain) setTimeout(() => this.#release(v), info.duration * 1000);
   }
 
-  /** Velocity (0..1) for a cursor speed, from the velocity settings. */
-  velocityFor(speed) { return this.#velocity(speed); }
+  /**
+   * Velocity (0..1) for a cursor speed, from the velocity settings.
+   * pos {x, y, macro}: where the cursor is inside the sound areas' span (0..1). With velocity
+   * off, AUMI still uses the low–high range along the strips: higher up in vertical strips,
+   * further right in horizontal ones, is louder (AUMISynth -checkForTriggersBetween:).
+   */
+  velocityFor(speed, pos) { return this.#velocity(speed, pos); }
 
   /** The cursor left a slot: release sustaining voices of that slot. */
   exit(slot) {
@@ -126,11 +133,16 @@ export class SoundEngine {
 
   // ------------------------------------------------------------ internals
 
-  #velocity(speed) {
+  #velocity(speed, pos) {
     const { useVelocity, lowVelocity, highVelocity } = this.opts;
-    if (!useVelocity) return 1;
-    const v = Math.min(1, speed / 2.5); // ~2.5 screen widths / sec = full velocity
-    return lowVelocity + (highVelocity - lowVelocity) * v;
+    // AUMI -lerpVel: never quite silent, never over 1
+    const lerp = (v) => Math.max(2 / 127, Math.min(1, lowVelocity + (highVelocity - lowVelocity) * Math.max(0, Math.min(1, v))));
+    if (!useVelocity) {
+      if (pos?.macro === 'vertical') return lerp(1 - pos.y);
+      if (pos?.macro === 'horizontal') return lerp(pos.x);
+      return 1;
+    }
+    return lerp(speed / 2.5); // ~2.5 screen widths / sec = full velocity
   }
 
   /** Choose a pool entry for the slot: velocity layer, then round robin. */

@@ -45,10 +45,10 @@ export const CONTROL_DEFS = [
     help: 'Flips the direction sounds are laid out in. The arrow shows which way the notes go up.' },
   { id: 'layout.gap', group: 'Looks', icon: '⇹', title: 'Spacing', alt: 'Space between the sound areas',
     help: 'From touching bars (0%) to wide gaps. AUMI for iOS always used 5%.' },
-  { id: 'layout.spanW', group: 'Looks', icon: '↔', title: 'Width', alt: 'How much of the screen width the sound areas use', help: 'Width of the region holding the sound areas.', tags: ['advanced'] },
+  { id: 'layout.spanW', group: 'Looks', icon: '↔', title: 'Width', alt: 'How much of the screen width the sound areas use', help: 'Width of the region holding the sound areas. With a mouse, Shift-click or Shift-drag on the play screen to put a corner of the region there (unless the layout is locked).', tags: ['advanced'] },
   { id: 'layout.spanH', group: 'Looks', icon: '↕', title: 'Height', alt: 'How much of the screen height the sound areas use', help: 'Height of the region holding the sound areas.', tags: ['advanced'] },
   { id: 'layout.names', group: 'Looks', title: 'Names', alt: 'Show note or sound names in the areas', help: 'Labels each sound area with its note name or sound name.' },
-  { id: 'layout.lock', group: 'Looks', title: 'Lock', alt: 'Lock the layout so it is not changed by accident', help: 'Saved with the setup, as in AUMI.' },
+  { id: 'layout.lock', group: 'Looks', title: 'Lock', alt: 'Lock the layout so it is not changed by accident', help: 'While locked, Shift-click on the play screen does not resize the sound areas, and the Looks button reads "Looks 🔒". Holding a Shift-click still on the play screen for 3 seconds also locks or unlocks. Saved with the setup, as in AUMI.' },
   { id: 'looks.video', group: 'Looks', title: 'Video', alt: 'Show the camera image behind the sound areas', help: 'Off shows the background color instead of the camera image. The camera keeps tracking either way.' },
 
   // ---- Instruments
@@ -89,7 +89,12 @@ export const CONTROL_DEFS = [
   { id: 'order.up', group: 'Sound Order', icon: '⬆︎', title: 'Up', alt: 'Move the chosen sound earlier', help: 'Moves the chosen sound one place earlier.' },
   { id: 'order.down', group: 'Sound Order', icon: '⬇︎', title: 'Down', alt: 'Move the chosen sound later', help: 'Moves the chosen sound one place later.' },
   { id: 'order.silence', group: 'Sound Order', title: 'Silence', alt: 'Insert a silent area before the chosen sound', help: 'Adds an area that plays nothing, to make space between sounds.' },
-  { id: 'order.remove', group: 'Sound Order', icon: '🚫', title: 'Remove', alt: 'Remove the chosen silence', help: 'Removes a silence. Sounds can only be moved, not removed.' },
+  { id: 'order.remove', group: 'Sound Order', icon: '🚫', title: 'Remove', alt: 'Remove the chosen silence', help: 'Removes a silence or a copy of a sound. A sound\'s last copy can only be moved, not removed.' },
+  { id: 'order.duplicate', group: 'Sound Order', title: 'Duplicate', alt: 'Add a copy of the chosen sound after it', help: 'Adds the chosen sound again, right after it, so it has two sound areas. Remove takes a copy away again.' },
+  { id: 'order.scramble', group: 'Sound Order', icon: '🔀', title: 'Scramble', alt: 'Put the sounds in a random order', help: 'Shuffles the whole order, copies and silences included.' },
+  { id: 'order.pattern', group: 'Sound Order', title: 'Pattern', alt: 'Pick sounds by their place in the order',
+    help: 'Numbers are places in the current order (1 = the first sound, 0 = a silence). *12 repeats the pattern 12 places further on, until the sounds run out. "1 3 5 6 8 10 12 *12" takes a major scale out of 12-per-octave sounds. Presets: ionian, jminor (jazz minor), space (every sound with a silence between), pelog. The number of notes becomes the length of the result. (AUMI iOS Sounds Order pattern.)' },
+  { id: 'order.patternize', group: 'Sound Order', title: 'Apply', alt: 'Make the order from the pattern', help: 'Replaces the order with the sounds the pattern picks.' },
   { id: 'order.clear', group: 'Sound Order', title: 'Clear', alt: 'Go back to the instrument\'s own order', help: 'Forgets the custom order.' },
   { id: 'order.restore', group: 'Sound Order', title: 'Restore', alt: 'Undo changes made since this screen opened', help: 'Puts back the order this screen started with.' },
 
@@ -131,10 +136,10 @@ export const CONTROL_DEFS = [
 
   // ---- Timing and Chords
   { id: 'timing.action', group: 'Timing and Chords', title: 'Style', alt: 'Timing style: when, and how many times, a sound plays',
-    help: 'None plays at once. Last plays on the beat (only the last sound box touched in a beat). Dotted is Last in a long-short rhythm. Echo, Up, Mordent, Walk, Bach and Saron play a pattern of Steps from one touch: repeats getting quieter (Echo), up the scale, a mordent, a random walk, the opening of Bach\'s Prelude 1, or a gamelan saron pattern. A new touch replaces what is still waiting.' },
+    help: 'None plays at once. Last plays on the beat (only the last sound box touched in a beat). Dotted is Last in a long-short rhythm. Echo, Up and Walk play Steps notes from one touch: repeats getting quieter (Echo), up the scale, or a random walk. Mordent, Bach, Saron, Reich Clap, Paradiddle, Maqsoum, Cha Cha, Take 5, Yankee, Birthday and Row Row play a pattern, Repeats times, starting with the pattern\'s next turn of the beat. In Chromatic and Tone Row the tunes use semitones. Memory loops the last Steps sound boxes played, until SILENCE. A new touch replaces what is still waiting.' },
   { id: 'timing.bpm', group: 'Timing and Chords', title: 'BPM', alt: 'Beats per minute (20–300)', help: 'The pace of the beat. Set it to match other musicians or programs to play roughly in time with them.' },
   { id: 'timing.spb', group: 'Timing and Chords', title: 'SPB', alt: 'Sounds per beat (1–8)', help: 'Divides each beat; BPM × SPB is the number of sounds per minute.' },
-  { id: 'timing.echos', group: 'Timing and Chords', title: 'Echos', alt: 'How many steps a pattern plays (1–32)', help: 'The number of echoes, or steps of the Up, Mordent, Walk, Bach and Saron patterns.' },
+  { id: 'timing.echos', group: 'Timing and Chords', title: 'Echos', alt: 'How many echoes, steps or repeats a style plays (1–32)', help: 'The number of echoes (Echo), steps (Up, Walk; the length of the Memory loop), or how many times a pattern repeats (Mordent, Bach, Saron and the other patterns).' },
   { id: 'chord.preset', group: 'Timing and Chords', title: 'Chord', alt: 'Quick choices for the chord toggles',
     help: 'AUMI\'s chord types: 3rd, 4th, 5th, 8ve (octave), Triad (3rd and 5th) and Tetrad (3rd, 5th and 7th). They set the toggles below.' },
   { id: 'chord.degrees', group: 'Timing and Chords', title: 'Chord notes', alt: 'Scale notes to add above each note',

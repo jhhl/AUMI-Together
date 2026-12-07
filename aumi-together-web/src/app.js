@@ -21,13 +21,13 @@ import { extname } from './formats/bytes.js';
 import { DITS, DIT_ICONS } from './model/legacyEnums.js';
 import { localized } from './model/metadata.js';
 import { SCALES } from './model/scales.js';
-import { buildSlots, orderedPool } from './model/soundOrder.js';
-import { buildAreas, hitTest, LAYOUT_MACROS } from './model/layout.js';
+import { buildSlots, orderedPool, patternOrder, scrambleOrder } from './model/soundOrder.js';
+import { buildAreas, hitTest, LAYOUT_MACROS, spanFromCorner } from './model/layout.js';
 import { midiNoteName, relativeOf, canBeRelative, REL_SUFFIX } from './model/instrument.js';
 import { SampleCache, browserByteLoader, clearDiskCache, srcKey } from './audio/sampleCache.js';
 import { SoundEngine } from './audio/engine.js';
 import {
-  NoteScheduler, TIMING_STYLES, CHORD_PRESETS, CHORD_DEGREES, ARP_ORDERS, ARP_DIVISIONS, chordFromLegacy, chordToLegacy,
+  NoteScheduler, TIMING_STYLES, CHORD_PRESETS, CHORD_DEGREES, ARP_ORDERS, ARP_DIVISIONS, chordFromLegacy, chordToLegacy, isChromaticScale,
 } from './audio/scheduler.js';
 import { TRACKER_INFO, TRACKER_RANGES, makeTracker } from './trackers/trackers.js';
 import { Camera, RESOLUTIONS } from './camera/camera.js';
@@ -64,7 +64,7 @@ const scheduler = new NoteScheduler({
     const slot = state.slots[a.index];
     if (!slot) { done(); return; }
     const immediate = state.setup.timing.action === 'now' && a.step === 0 && a.chord === 0;
-    engine.enter(slot, { vel: a.vel, duration: immediate ? undefined : a.duration, onEnd: done });
+    engine.enter(slot, { vel: a.vel, duration: immediate ? undefined : a.duration, chord: a.chord, onEnd: done });
     flashes.set(a.index, performance.now());
   },
 });
@@ -172,7 +172,7 @@ function rebuild() {
   state.activeArea = null;
   engine.setInstrument(state.inst, state.slots);
   scheduler.clear(); // waiting notes belonged to the old sound boxes
-  scheduler.setEnv({ count: state.slots.length, reverse: state.setup.layout.reverse, polyphony: state.setup.timing.polyphony });
+  scheduler.setEnv({ count: state.slots.length, reverse: state.setup.layout.reverse, chromatic: isChromaticScale(state.setup.scale.name), polyphony: state.setup.timing.polyphony });
   setTimeout(() => engine.prefetchRest(), 1500);
   status(`${state.inst.metadata.icon} ${localized(state.inst.metadata.uinames)} — ${state.slots.filter((s) => !s.blank).length} sounds`);
   updatePlayButtons();
@@ -441,8 +441,12 @@ function updateHits() {
     if (state.activeArea) engine.exit(state.activeArea.slot);
     state.activeArea = hit;
     if (hit) {
-      scheduler.setEnv({ count: state.slots.length, reverse: state.setup.layout.reverse, polyphony: state.setup.timing.polyphony });
-      scheduler.submit({ index: hit.index, vel: engine.velocityFor(state.lastMove.speed) });
+      scheduler.setEnv({ count: state.slots.length, reverse: state.setup.layout.reverse, chromatic: isChromaticScale(state.setup.scale.name), polyphony: state.setup.timing.polyphony });
+      const span = state.setup.layout.span;
+      const pos = ['loop', 'relative'].includes(state.inst?.kind) ? null : {
+        x: (x - (0.5 - span.w / 2)) / span.w, y: (y - (0.5 - span.h / 2)) / span.h, macro: state.setup.layout.macro,
+      };
+      scheduler.submit({ index: hit.index, vel: engine.velocityFor(state.lastMove.speed, pos) });
     }
   }
 }
@@ -456,10 +460,57 @@ setInterval(() => {
   updateHits();
 }, 50);
 
+// ---- macCatalyst mouse commands (AUMI iOS VideoViewController touchDown/Moved/Up)
+// Shift-click or shift-drag: the clicked point becomes a corner of the active area (the span,
+// kept centered), unless the layout is locked. Holding a Shift-click still for 3 seconds locks or
+// unlocks the layout (also on the Looks screen); the Looks button reads "Looks 🔒" while locked.
+// Control-click (or Option-click, as in iOS): hide or show the buttons and the tab bar.
+const LOCK_HOLD_MS = 3000; const LOCK_HOLD_SLOP = 0.02; // a held click may wobble 2% of the screen
+let resizing = false; let lockHold = null;
+function startLockHold(x, y) {
+  const span = { ...state.setup.layout.span };
+  lockHold = { x, y, timer: setTimeout(() => {
+    lockHold = null;
+    if (resizing) { resizing = false; state.setup.layout.span = span; } // a long hold is not a resize
+    toggleLayoutLock();
+    rebuild();
+  }, LOCK_HOLD_MS) };
+}
+function cancelLockHold() { if (lockHold) { clearTimeout(lockHold.timer); lockHold = null; } }
+function resizeSpanTo(x, y) {
+  state.setup.layout.span = spanFromCorner(x, y);
+  state.areas = buildAreas(state.slots, state.setup, state.inst); // cheap; rebuilt fully on release
+  state.activeArea = null;
+}
+function setGuiHidden(hide) {
+  document.body.classList.toggle('gui-hidden', hide);
+  for (const id of ['#playbuttons', '#tabbar']) $(id).inert = hide;
+  if (hide) status('Interface hidden. Control-click or press Escape to show it.', 6000);
+}
+const guiHidden = () => document.body.classList.contains('gui-hidden');
+function toggleLayoutLock() {
+  state.setup.layout.lock = !state.setup.layout.lock;
+  saveLastSetup();
+  syncLooksLabel();
+  status(state.setup.layout.lock ? 'Layout locked 🔒' : 'Layout unlocked', 3000);
+}
+function syncLooksLabel() {
+  const t = playButtons.looks?.querySelector('.ctl-title');
+  if (t) t.textContent = state.setup.layout.lock ? 'Looks 🔒' : 'Looks';
+}
+
 const surface = $('#surface');
+surface.addEventListener('contextmenu', (e) => e.preventDefault()); // control-click on a Mac
 surface.addEventListener('pointerdown', (e) => {
   surface.setPointerCapture(e.pointerId);
   if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (e.pointerType === 'mouse' && (e.ctrlKey || e.altKey)) { setGuiHidden(!guiHidden()); return; }
+  if (e.shiftKey && view === 'play') {
+    const [x, y] = norm(e);
+    startLockHold(x, y);
+    if (state.setup.layout.lock) { status('The layout is locked 🔒. Hold Shift-click for 3 seconds to unlock it.', 3000); return; }
+    resizing = true; resizeSpanTo(x, y); return;
+  }
   if (state.silent) return;
   const [x, y] = norm(e);
   if (state.setup.tracker.type === 'pointer') { state.activeArea = null; moveCursor(x, y); return; }
@@ -467,9 +518,18 @@ surface.addEventListener('pointerdown', (e) => {
   if (state.tracker?.cursor) { state.tracker.cursor = { x, y }; moveCursor(x, y); }
 });
 surface.addEventListener('pointermove', (e) => {
+  if (lockHold) {
+    const [x, y] = norm(e);
+    if (Math.hypot(x - lockHold.x, y - lockHold.y) > LOCK_HOLD_SLOP) cancelLockHold();
+  }
+  if (resizing) { resizeSpanTo(...norm(e)); return; }
   if (!state.silent && state.setup.tracker.type === 'pointer' && (e.buttons || e.pointerType === 'mouse')) moveCursor(...norm(e));
 });
+const endResize = () => { cancelLockHold(); if (resizing) { resizing = false; relayout(); } };
+surface.addEventListener('pointercancel', endResize);
 surface.addEventListener('pointerup', () => {
+  cancelLockHold();
+  if (resizing) { resizing = false; relayout(); return; }
   if (state.setup.tracker.type === 'pointer' && state.activeArea) { engine.exit(state.activeArea.slot); state.activeArea = null; }
 });
 surface.addEventListener('dblclick', (e) => {
@@ -651,6 +711,7 @@ function updatePlayButtons() {
   const inst = state.inst;
   playButtons.sounds.hidden = !inst || inst.scalable || inst.kind === 'midi';
   syncSilenceLabel();
+  syncLooksLabel();
 }
 
 // The big red SILENCE button is a toggle, as in AUMI iOS: a tap silences everything, clears
@@ -662,7 +723,7 @@ function buildSilenceButton() {
 function toggleSilence() { setSilent(!state.silent); }
 function setSilent(on) {
   state.silent = on;
-  if (on) { engine.panic(); scheduler.clear(); flashes.clear(); if (state.activeArea) state.activeArea = null; } else engine.resumeLoops();
+  if (on) { engine.panic(); scheduler.clear({ memory: true }); flashes.clear(); if (state.activeArea) state.activeArea = null; } else engine.resumeLoops();
   syncSilenceLabel();
 }
 function syncSilenceLabel() {
@@ -781,7 +842,7 @@ function buildLooks(body) {
   const gap = slider(controls, 'layout.gap', { min: 0, max: 0.5, step: 0.01, value: s.layout.gap ?? 0.05, fmt: pct, onInput: (v) => { s.layout.gap = v; relayout(); drawPreview(); } });
   const spanW = slider(controls, 'layout.spanW', { min: 0.1, max: 1, step: 0.01, value: s.layout.span.w, fmt: pct, onInput: (v) => { s.layout.span.w = v; relayout(); } });
   const spanH = slider(controls, 'layout.spanH', { min: 0.1, max: 1, step: 0.01, value: s.layout.span.h, fmt: pct, onInput: (v) => { s.layout.span.h = v; relayout(); } });
-  const lock = toggle(controls, 'layout.lock', s.layout.lock, (v) => { s.layout.lock = v; });
+  const lock = toggle(controls, 'layout.lock', s.layout.lock, (v) => { s.layout.lock = v; saveLastSetup(); syncLooksLabel(); });
   const video = toggle(controls, 'looks.video', !s.camera.hideVideo, (v) => { s.camera.hideVideo = !v; });
   const names = toggle(controls, 'layout.names', s.layout.showNames, (v) => { s.layout.showNames = v; drawPreview(); });
 
@@ -954,14 +1015,16 @@ function buildSounds(body) {
     btn('order.clear', () => { sel = -1; commit([]); }),
     btn('order.restore', () => commit([...original])),
     btn('order.silence', () => { const a = names(); const at = sel < 0 ? a.length : sel; a.splice(at, 0, 'Silence'); sel = at; commit(a); }),
-    btn('order.remove', () => { const a = names(); if (a[sel] === 'Silence') { a.splice(sel, 1); sel = Math.min(sel, a.length - 1); commit(a); } }),
+    btn('order.remove', () => { const a = names(); if (a[sel] === 'Silence' || a.indexOf(a[sel]) !== a.lastIndexOf(a[sel])) { a.splice(sel, 1); sel = Math.min(sel, a.length - 1); commit(a); } }),
+    btn('order.duplicate', () => { const a = names(); if (sel >= 0) { a.splice(sel + 1, 0, a[sel]); sel += 1; commit(a); } }),
+    btn('order.scramble', () => { sel = -1; commit(scrambleOrder(names())); }),
     btn('order.up', () => { const a = names(); if (sel > 0) { [a[sel - 1], a[sel]] = [a[sel], a[sel - 1]]; sel -= 1; commit(a); } }),
     btn('order.down', () => { const a = names(); if (sel >= 0 && sel < a.length - 1) { [a[sel + 1], a[sel]] = [a[sel], a[sel + 1]]; sel += 1; commit(a); } }));
 
   function renderOrder() {
     const inst = state.inst;
     const orderable = inst && !inst.scalable && !['midi', 'relative'].includes(inst.kind);
-    list.hidden = !orderable; buttons.hidden = !orderable;
+    list.hidden = !orderable; buttons.hidden = !orderable; pattern.hidden = !orderable;
     orderNote.textContent = !inst ? '' : orderable
       ? `${inst.metadata.icon} ${inst.metadata.name}: the first ${Math.min(s.scale.maxNotes, names().length)} are on the screen.`
       : `${inst.metadata.icon} ${inst.metadata.name} is ${inst.scalable ? 'melodic: its notes come from the scale and base note.' : `a ${inst.kind} instrument; its order is fixed.`}`;
@@ -980,7 +1043,19 @@ function buildSounds(body) {
       return li;
     }));
   }
-  const orderField = controls.field('order.list', el('div', { className: 'col' }, orderNote, list, buttons));
+  // AUMI's pattern field: pick sounds by place, e.g. "1 3 5 6 8 10 12 *12" or a preset name
+  const patternInput = el('input', { type: 'text', placeholder: 'ionian, jminor, space, pelog, or 1 3 5 *12' });
+  const applyPattern = () => {
+    const a = patternOrder(names(), patternInput.value);
+    if (!a) { status('That pattern picks no sounds.'); return; }
+    sel = -1; commit(a);
+    // AUMI: the pattern's length becomes the number of notes (through the count field, so it shows)
+    const r = count.querySelector('input[type="range"]');
+    if (r) { r.value = String(Math.min(64, a.length)); r.dispatchEvent(new Event('input')); }
+  };
+  patternInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyPattern(); });
+  const pattern = el('div', { className: 'row' }, controls.label('order.pattern', patternInput), btn('order.patternize', applyPattern));
+  const orderField = controls.field('order.list', el('div', { className: 'col' }, orderNote, list, buttons, pattern));
   orderField.classList.add('stack');
   body.append(cols([count, orderField]));
   renderOrder();
@@ -1210,7 +1285,7 @@ function buildTiming(body) {
     const st = TIMING_STYLES.find((x) => x.id === t.action) ?? TIMING_STYLES[0];
     styleHelp.textContent = st.help;
     echos.input.disabled = !st.steps;
-    echos.querySelector('.ctl-field-label').textContent = st.fade ? 'Echos' : 'Steps';
+    echos.querySelector('.ctl-field-label').textContent = st.fade ? 'Echos' : st.len ? 'Repeats' : 'Steps'; // AUMI QuantOptions echoVerb
     bpm.input.disabled = st.id === 'now' && !t.arp.on; spb.input.disabled = st.id === 'now';
     spm.textContent = st.id === 'now' ? '' : `${Math.round(t.bpm * (t.spb ?? 1))} sounds per minute`;
     for (const b of degreeButtons) b.setAttribute('aria-pressed', String(t.chordNotes.includes(CHORD_DEGREES[degreeButtons.indexOf(b)])));
@@ -1322,6 +1397,7 @@ $('#help-search').addEventListener('input', (e) => renderHelp(e.target.value));
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (guiHidden()) { e.preventDefault(); setGuiHidden(false); return; }
     if (screen) { e.preventDefault(); closeScreen(); } else if (view === 'play') toggleSilence();
     return;
   }

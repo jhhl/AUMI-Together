@@ -50,6 +50,14 @@ The interface is screen based, not menu based, following the iOS app:
   or else AUMI's built-in defaults (`defaultEnvironmentsDict`) plus safe camera and arpeggio
   settings; who is playing is kept. Setups are also kept within the controls' safe ranges when loaded.
   A single touch puts the cursor anywhere, whatever the tracker.
+  With a mouse (AUMI iOS's macCatalyst code in VideoViewController):
+  - **Shift-click or Shift-drag** puts a corner of the active area (the centered region that holds
+    the sound areas) at the pointer: width = 2·|x − ½|, height = 2·|y − ½|. Not while the layout is locked.
+  - **Control-click** (or Option-click, iOS's key) hides or shows the buttons and the tab bar
+    with a half-second fade. Escape also shows them again.
+  - **Holding a Shift-click for 3 seconds** (without moving) locks or unlocks the layout, so it
+    can't be resized by accident (also the *Lock* switch on Looks).
+    While locked, the Looks button reads **Looks 🔒**.
 - **Looks** (ColoringViewController): choose *Cursor*, *Boxes* or *Backgr.*, then pick a color with
   AUMI's color picker (a port of PickAFewColorsView: grays, then hue rows at 3 saturations ×
   2 brightness levels, brightness warped toward light), and set *Opacity* (25–100%) and *Size*

@@ -225,7 +225,8 @@ const AIM_TYPES = { melodic: 'melodic', perc: 'perc', loop: 'loop' };
 /**
  * Apply AUMI iOS AIMetadata (metadata.json in an instrument folder):
  *   uiname / uiname-sp, desc / desc-sp, icon, author, tags, source (the canonical URL), and
- *   types (which of melodic, perc, loop, rel to make). "notes" remapping is not supported yet.
+ *   types (which of melodic, perc, loop, rel to make; percl or melodicl make the percussive
+ *   instrument's sounds loop while held, AUMI Instrument.looping).
  * @param {object[]} instruments from harvestUserInstruments (id ends in :melodic, :perc or :loop)
  * @param {Map<string, object>} metas folder name -> metadata.json
  */
@@ -245,6 +246,9 @@ export function applyAIMetadata(instruments, metas) {
     if (Array.isArray(m.tags)) md.tags = [...new Set([...(md.tags ?? []), ...m.tags])];
     if (m.source) { md.source = m.source; if (inst.source) inst.source.url = m.source; }
     if (Array.isArray(m.types) && !m.types.includes('rel')) inst.noRelative = true;
+    if (kind === 'perc' && Array.isArray(m.types) && (m.types.includes('percl') || m.types.includes('melodicl'))) {
+      inst.pool = inst.pool.map((p) => ({ ...p, loop: { start: 0, end: 0 } }));
+    }
     return true;
   });
 }

@@ -4,7 +4,7 @@
 // Slot: { index, midi_note, uiname, sources: [poolId], round_robin, volume, pan, blank }
 //   round_robin: 0 first only, 1 serial, 2 scramble (no repeats until all used), 3 random
 
-import { scaleNamed } from './scales.js';
+import { scaleNamed, scaleIntervals } from './scales.js';
 import { midiNoteName, regionsFor, isMultisample, trailingInteger } from './instrument.js';
 
 /** Slot label: note name for instruments whose sound names are MIDI numbers (translatesMIDIName). */
@@ -22,23 +22,23 @@ function blank(index) {
  * @param {object} setup AUMI Together setup
  * @returns {object[]} slots
  */
-export function buildSlots(inst, setup) {
+export function buildSlots(inst, setup, random = Math.random) {
   const maxNotes = Math.max(1, setup.scale.maxNotes | 0);
   switch (inst.kind) {
     case 'loop': return proximitySlots(inst, setup, maxNotes);
     case 'relative': return relativeSlots(inst, setup);
-    case 'midi': return scaleSlots(inst, setup, maxNotes, () => []);
+    case 'midi': return scaleSlots(inst, setup, maxNotes, () => [], random);
     default:
       if (inst.scalable) {
         if (isMultisample(inst)) {
           // every region covering this key (all velocity layers / round-robin variants);
           // the engine picks by velocity and sequence position at play time
-          return scaleSlots(inst, setup, maxNotes, (note) => regionsFor(inst, note, -1).map((p) => p.id));
+          return scaleSlots(inst, setup, maxNotes, (note) => regionsFor(inst, note, -1).map((p) => p.id), random);
         }
         return scaleSlots(inst, setup, maxNotes, (note) => {
           const p = inst.pool[note - inst.midiLow];
           return p ? [p.id] : [];
-        });
+        }, random);
       }
       return percussiveSlots(inst, setup, maxNotes);
   }
@@ -54,6 +54,48 @@ export function orderedPool(inst, assignment = []) {
   // files newer than the assignment are appended
   for (const p of inst.pool) if (!assignment.includes(p.name)) ordered.push(p);
   return ordered;
+}
+
+// SoundOrderViewController -setupPresetPatterns
+export const ORDER_PRESETS = { ionian: '1 3 5 6 8 10 12 *12', jminor: '1 3 4 6 8 10 12 *12', space: '1 0 *1', pelog: '1 3 7 9 12 *12' };
+export const MAX_IN_GRID = 121; // Globals.h
+
+/**
+ * AUMI "pattern" (SoundOrderViewController -act_patternize): pick sounds by their 1-based place
+ * in the current order. 0 is a silence. "*n" repeats the pattern n places further on (a naked
+ * "*" is *12) until the sounds run out. A preset name (ionian, jminor, space, pelog) stands for its
+ * pattern. Example: "1 3 5 6 8 10 12 *12" takes a major scale out of a chromatic set of sounds.
+ * @returns {string[]|null} the new order, or null when the pattern picks nothing
+ */
+export function patternOrder(names, text, max = MAX_IN_GRID) {
+  const key = Object.keys(ORDER_PRESETS).find((k) => String(text).toLowerCase().startsWith(k));
+  const parts = (key ? ORDER_PRESETS[key] : String(text)).split(/\s+/).filter(Boolean);
+  const indices = []; let repeat = false; let phaseInc = 12;
+  for (const part of parts) {
+    if (/^\d+$/.test(part)) indices.push(Number(part));
+    else if (part.startsWith('*')) { repeat = true; phaseInc = part.length > 1 ? parseInt(part.slice(1), 10) || 0 : 12; }
+  }
+  if (!indices.length) return null;
+  const out = []; let phase = 0;
+  for (;;) {
+    for (const n of indices) {
+      if (n === 0) { out.push('Silence'); continue; }
+      const nn = phase + n - 1;
+      if (nn < 0 || nn >= names.length) { repeat = false; break; } // ran out of sounds
+      out.push(names[nn]);
+      if (out.length >= max) { repeat = false; break; }
+    }
+    if (!repeat || out.length >= max) break;
+    phase += phaseInc;
+  }
+  return out.length ? out.slice(0, max) : null;
+}
+
+/** AUMI Scramble: the current order (duplicates and silences too) shuffled. */
+export function scrambleOrder(names, random = Math.random) {
+  const supply = [...names]; const out = [];
+  while (supply.length) out.push(supply.splice(Math.floor(random() * supply.length), 1)[0]);
+  return out;
 }
 
 function percussiveSlots(inst, setup, maxNotes) {
@@ -83,12 +125,12 @@ function relativeSlots(inst, setup) {
 }
 
 /** Melodic & MIDI: walk the scale from the base note (see -configAsSampler:). */
-function scaleSlots(inst, setup, maxNotes, sourcesFor) {
+function scaleSlots(inst, setup, maxNotes, sourcesFor, random) {
   const scale = scaleNamed(setup.scale.name);
-  const pattern = scale.pattern.length ? scale.pattern : [1];
+  const { pattern, start } = scaleIntervals(scale, random);
   const midiLow = inst.midiLow;
   const midiHigh = inst.midiHigh;
-  let nx = Math.min(setup.scale.baseNote | 0, midiHigh);
+  let nx = Math.min((setup.scale.baseNote | 0) + (start ?? 0), midiHigh);
   if (scale.modal) while (nx < midiLow) nx += 12;
   let topNote = inst.kind === 'midi' ? Math.min(96, nx + scale.range, midiHigh) : 96;
   let topSet = inst.kind === 'midi';

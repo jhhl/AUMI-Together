@@ -13,6 +13,9 @@ export const TRACKERS = ['motion', 'color', 'face', 'finger', 'distance', 'pose'
 export const ACTIONS = {
   0: 'now', 1: 'last', 2: 'last', 3: 'dotty', 4: 'echo',
   5: 'scaleUp', 6: 'mordent', 7: 'walk', 8: 'bach', 9: 'saron',
+  // AUMI iOS 2.2.3
+  10: 'reichClap', 11: 'paradiddle', 12: 'maqsoum', 13: 'chacha', 14: 'take5',
+  15: 'yankee', 16: 'birthday', 17: 'rowrow', 18: 'memory',
 };
 // EventQueue.h ChordType
 export const CHORDS = ['none', '3', '135', '1357', '13579', '5', 'arp135', '4', '8'];

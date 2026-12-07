@@ -6,7 +6,7 @@ import { makeInstrument, midiNoteName } from '../src/model/instrument.js';
 import { buildSlots } from '../src/model/soundOrder.js';
 import { layoutQuads, buildAreas, hitTest, pointInQuad, LAYOUT_MACROS } from '../src/model/layout.js';
 import { SampleCache, SILENCE } from '../src/audio/sampleCache.js';
-import { MotionTracker, ColorTracker } from '../src/trackers/trackers.js';
+import { MotionTracker, ColorTracker, biggestBlob } from '../src/trackers/trackers.js';
 import { rgbToCode, C8_TO_CODE } from '../src/trackers/rgb4.js';
 import { querySortItems } from '../src/ui/searchList.js';
 
@@ -169,6 +169,21 @@ test('color tracker learns a color and finds its centroid', () => {
   assert.ok(r.objects[0].y > 0.6);
 });
 
+test('color tracker follows the biggest patch of the color, not the average of all of it (AUMI)', () => {
+  // a big red patch on the left, a small one on the right
+  const red = (x, y) => ((x < 12 && y < 12) || (x >= 56 && y >= 40 && y < 44) ? [230, 20, 30] : [40, 120, 60]);
+  const f = frame(64, 48, red);
+  const t = new ColorTracker();
+  t.learnAt(f, 2 / 63, 2 / 47, 1);
+  const o = t.process(f).objects[0];
+  assert.ok(Math.abs(o.x - 6 / 64) < 0.01 && Math.abs(o.y - 6 / 48) < 0.01, `${o.x}, ${o.y}`);
+  // diagonal neighbours belong to the same patch; a pixel surrounded on all sides is filled in
+  const m = new Uint8Array(25); [0, 6, 12, 18, 24].forEach((i) => { m[i] = 1; });
+  assert.equal(biggestBlob(m, 5, 5).count, 5);
+  const ring = new Uint8Array(9).fill(1); ring[4] = 0;
+  assert.equal(biggestBlob(ring, 3, 3).count, 9);
+});
+
 test('rgb4 table is monotonic 0..15 like AUMI', () => {
   assert.equal(C8_TO_CODE[0], 0);
   assert.equal(C8_TO_CODE[255], 15);
@@ -200,4 +215,59 @@ test('circle and semicircle areas are ring segments with curved edges; retired l
   assert.ok(!LAYOUT_MACROS.some((m) => m.id === 'spiral' || m.id === 'ring'));
   assert.equal(normalizeSetup({ layout: { macro: 'spiral' } }).layout.macro, 'circle');
   assert.equal(normalizeSetup({ layout: { macro: 'ring' } }).layout.macro, 'circle');
+});
+
+test('AUMI 2.2.3 scales: Slendro (a mode), Whole, Jazz Minor, and the tone rows', async () => {
+  const { scaleNamed, scaleIntervals } = await import('../src/model/scales.js');
+  const notes = (name, base, n, random) => buildSlots(piano, setupWith({ scale: { name, baseNote: base, maxNotes: n } }), random).map((s) => s.midi_note);
+  assert.deepEqual(notes('Slendro', 24, 6), [36, 38, 40, 43, 45, 48]); // modal: starts on an octave of the base inside the range
+  assert.deepEqual(notes('Whole', 60, 4), [60, 62, 64, 66]);
+  assert.deepEqual(notes('Jazz Minor', 60, 8), [60, 62, 63, 65, 67, 69, 71, 72]);
+  assert.equal(scaleNamed('up down').name, 'Up Down'); // older web setups
+  // Tone Row: all 12 notes once per octave, in a random order; a new order each time
+  const row = notes('Tone Row', 60, 12, () => 0.5);
+  assert.equal(new Set(row.map((n) => n % 12)).size, 12);
+  assert.equal(row[0], 60);
+  const r = scaleIntervals(scaleNamed('Tone Row'), () => 0);
+  assert.deepEqual(r.pattern, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]); // random 0: the row in order
+  // Tone Row D / P: the major / pentatonic notes, starting on the row's first note above the base
+  const d = scaleIntervals(scaleNamed('Tone Row D'), () => 0.99);
+  assert.equal(d.start, 11); // last of 0 2 4 5 7 9 11 picked first
+  assert.equal(d.pattern.reduce((a, b) => a + b), 12);
+  const p = notes('Tone Row P', 60, 5, () => 0.99);
+  assert.deepEqual([...p.map((n) => (n - 60) % 12)].sort((a, b) => a - b), [0, 2, 4, 7, 9]);
+  assert.equal(p[0], 69);
+});
+
+test('grids of 26–121 areas follow AUMI\'s order100 / order121 tables', () => {
+  const cell = (n, g, i) => { const q = layoutQuads(n, { macro: 'grid', gap: 0 })[i]; const p = 1 / g; return [(q[0] - (0.5 - p / 2)) / p, (q[1] - (0.5 - p / 2)) / p].map((v) => Math.round(v * 2) / 2); };
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => cell(36, 6, i)), [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5], [-1.5, 0.5]]);
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => cell(49, 7, i)), [[0, 0], [-1, 0], [1, 0], [0, 1], [0, -1]]);
+  // every cell used once
+  const all = layoutQuads(64, { macro: 'grid', gap: 0 }).map((q) => `${q[0].toFixed(4)},${q[1].toFixed(4)}`);
+  assert.equal(new Set(all).size, 64);
+});
+
+test('Sound Order pattern and scramble (AUMI SoundOrderViewController)', async () => {
+  const { patternOrder, scrambleOrder } = await import('../src/model/soundOrder.js');
+  const names = Array.from({ length: 25 }, (_, i) => `n${i + 1}`);
+  assert.deepEqual(patternOrder(names, '1 3 5'), ['n1', 'n3', 'n5']);
+  assert.deepEqual(patternOrder(names, '2 0 4'), ['n2', 'Silence', 'n4']);
+  // ionian = 1 3 5 6 8 10 12 *12: a major scale from chromatic sounds, repeated an octave up until they run out
+  assert.deepEqual(patternOrder(names, 'ionian'), ['n1', 'n3', 'n5', 'n6', 'n8', 'n10', 'n12', 'n13', 'n15', 'n17', 'n18', 'n20', 'n22', 'n24', 'n25']);
+  assert.deepEqual(patternOrder(names.slice(0, 3), 'space'), ['n1', 'Silence', 'n2', 'Silence', 'n3', 'Silence']);
+  assert.equal(patternOrder(names, 'hello'), null);
+  assert.equal(patternOrder(names, '1 *0', 10).length, 10); // a pattern that never moves stops at the limit
+  const sc = scrambleOrder(['a', 'b', 'Silence', 'a'], () => 0);
+  assert.deepEqual(sc, ['a', 'b', 'Silence', 'a']);
+  assert.deepEqual([...scrambleOrder(names, Math.random)].sort(), [...names].sort());
+});
+
+test('shift-click: the clicked point is a corner of the centered span (macCatalyst)', async () => {
+  const { spanFromCorner } = await import('../src/model/layout.js');
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+  let s = spanFromCorner(0.9, 0.2); near(s.w, 0.8); near(s.h, 0.6);
+  s = spanFromCorner(0.1, 0.8); near(s.w, 0.8); near(s.h, 0.6);
+  s = spanFromCorner(0.5, 0.5); near(s.w, 0.02); near(s.h, 0.02);
+  s = spanFromCorner(-1, 2); near(s.w, 1); near(s.h, 1);
 });

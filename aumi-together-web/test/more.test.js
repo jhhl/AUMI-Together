@@ -63,6 +63,12 @@ test('metadata.json (AIMetadata) names the instrument and chooses its kinds', ()
   assert.deepEqual([out[0].metadata.name, out[0].metadata.uinames.es, out[0].metadata.description.default, out[0].metadata.icon, out[0].source.url],
     ['Airteq 1', 'Airteq uno', 'Organ', '💒', 'https://aumiapp.com/A.aumiinst']);
   assert.equal(out[0].noRelative, true);
+  // percl / melodicl: the percussive instrument's sounds loop while held (AUMI Instrument.looping)
+  const perc = { ...mk('perc'), pool: [{ id: 's0', name: 'a', src: {} }] };
+  const [looped] = applyAIMetadata([perc], new Map([['A', { types: ['perc', 'percl'] }]]));
+  assert.deepEqual(looped.pool[0].loop, { start: 0, end: 0 });
+  const [plain] = applyAIMetadata([{ ...mk('perc'), pool: [{ id: 's0', name: 'a', src: {} }] }], new Map([['A', { types: ['perc'] }]]));
+  assert.equal(plain.pool[0].loop, undefined);
 });
 
 test('setups record and check their environment version', () => {
