@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { defaultSetup } from '../src/formats/aumiSetup.js';
 import { makeInstrument, midiNoteName } from '../src/model/instrument.js';
-import { buildSlots } from '../src/model/soundOrder.js';
+import { buildSlots, maxNotesFor } from '../src/model/soundOrder.js';
 import { layoutQuads, buildAreas, hitTest, pointInQuad, LAYOUT_MACROS } from '../src/model/layout.js';
 import { SampleCache, SILENCE } from '../src/audio/sampleCache.js';
 import { MotionTracker, ColorTracker, RelativeTracker, biggestBlob, makeTracker } from '../src/trackers/trackers.js';
@@ -299,7 +299,7 @@ test('Relative tracker: the first 4 sounds go up, right, down, left around the c
 });
 
 test('Relative tracker: with no motion the cursor glides back to the center over the return time', () => {
-  const t = makeTracker('relative', { returnTime: 0.4 });
+  const t = makeTracker('relative', { returnTime: 0.2 });
   assert.ok(t instanceof RelativeTracker);
   const w = 64; const h = 48; const data = new Uint8ClampedArray(w * h * 4).fill(128); // a still, plain picture
   t.process({ data, width: w, height: h, time: 0 });
@@ -307,9 +307,34 @@ test('Relative tracker: with no motion the cursor glides back to the center over
   const at = (time) => t.process({ data, width: w, height: h, time }).objects[0];
   const a = at(100); // glide starts
   assert.ok(a.x > 0.89 && a.y < 0.31, 'starts where the cursor was');
-  const b = at(300);
+  const b = at(200);
   assert.ok(b.x < 0.9 && b.x > 0.5 && b.y > 0.3 && b.y < 0.5, 'part way');
-  const c = at(500);
-  assert.deepEqual([c.x, c.y], [0.5, 0.5], 'back in the middle after 0.4 s');
-  assert.equal(at(600), undefined, 'then still');
+  const c = at(300);
+  assert.deepEqual([c.x, c.y], [0.5, 0.5], 'back in the middle after 0.2 s');
+  assert.equal(at(400), undefined, 'then still');
+  assert.equal(makeTracker('relative', { returnTime: 1 }).returnTime, 0.2, 'at most 0.2 s');
+});
+
+test('Relative tracker: motion under the Still Below limit counts as stopped', () => {
+  const w = 64; const h = 48; const data = new Uint8ClampedArray(w * h * 4).fill(128);
+  const drift = (stillLimit) => {
+    const t = makeTracker('relative', { stillLimit, smoothing: 0.95 });
+    t.process({ data, width: w, height: h, time: 0 });
+    t.cursor = { x: 0.8, y: 0.5 }; t.vel = { x: 0.005, y: 0 }; // slow drift (camera noise), decaying slowly
+    return Boolean(t.glide ?? (t.process({ data, width: w, height: h, time: 50 }), t.glide));
+  };
+  assert.equal(drift(0.01), true, '0.5% per frame is under 1%: goes back');
+  assert.equal(drift(0.002), false, 'but not under 0.2%');
+});
+
+test('Number of notes tops out at the instrument\'s own notes (MIDI 61, loops 16, at most 121)', () => {
+  const s = setupWith({ scale: { name: 'Chromatic', baseNote: 36 } });
+  assert.equal(maxNotesFor(piano, s), 61);
+  assert.equal(maxNotesFor(makeInstrument({ kind: 'midi', midiLow: 36, midiHigh: 96, pool: [], metadata: { name: 'MIDI' } }), s), 61);
+  assert.equal(maxNotesFor(piano, setupWith({ scale: { name: 'Major', baseNote: 48 } })), 29, 'C3 to C7 in Major');
+  const cats = makeInstrument({ kind: 'sampler', pool: ['Aeow', 'Kitten 1', 'Kitten 2'].map((n) => ({ name: n, src: { url: n } })), metadata: { name: 'Cats' } });
+  assert.equal(maxNotesFor(cats, s), 3);
+  assert.equal(maxNotesFor(cats, setupWith({ instrument: { assignment: ['Aeow', 'Aeow', 'Silence', 'Kitten 1', 'Kitten 2'] } })), 5, 'copies and silences count');
+  const loops = makeInstrument({ kind: 'loop', pool: Array.from({ length: 20 }, (_, i) => ({ name: `L${i}`, src: { url: `${i}` } })), metadata: { name: 'Loops' } });
+  assert.equal(maxNotesFor(loops, s), 16);
 });

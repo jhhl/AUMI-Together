@@ -78,6 +78,19 @@ export const ORDER_PRESETS = { ionian: '1 3 5 6 8 10 12 *12', jminor: '1 3 4 6 8
 export const MAX_IN_GRID = 121; // Globals.h
 
 /**
+ * The most sound areas an instrument can fill with the current scale and base note (the top of
+ * "Number of notes"): melodic and MIDI instruments walk the scale from the base note to their
+ * highest note (MIDI, chromatic from 36: 61), percussive ones have every sound in the sound order
+ * (with copies and silences), loops up to 16; at most 121. Counted as for the play screen's
+ * layout, even while the Relative tracker uses only 4.
+ */
+export function maxNotesFor(inst, setup) {
+  if (!inst) return 64;
+  const probe = { ...setup, tracker: { ...setup?.tracker, type: 'motion' }, scale: { ...setup?.scale, maxNotes: MAX_IN_GRID } };
+  return Math.max(1, Math.min(MAX_IN_GRID, buildSlots(inst, probe, () => 0).length));
+}
+
+/**
  * AUMI "pattern" (SoundOrderViewController -act_patternize): pick sounds by their 1-based place
  * in the current order. 0 is a silence. "*n" repeats the pattern n places further on (a naked
  * "*" is *12) until the sounds run out. A preset name (ionian, jminor, space, pelog) stands for its

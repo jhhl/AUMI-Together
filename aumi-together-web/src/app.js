@@ -21,7 +21,7 @@ import { extname } from './formats/bytes.js';
 import { DITS, DIT_ICONS } from './model/legacyEnums.js';
 import { localized } from './model/metadata.js';
 import { SCALES } from './model/scales.js';
-import { buildSlots, orderedPool, patternOrder, scrambleOrder, usesRelative } from './model/soundOrder.js';
+import { buildSlots, orderedPool, patternOrder, scrambleOrder, usesRelative, maxNotesFor } from './model/soundOrder.js';
 import { buildAreas, hitTest, LAYOUT_MACROS, spanFromCorner } from './model/layout.js';
 import { midiNoteName, isMultisample } from './model/instrument.js';
 import { SampleCache, browserByteLoader, clearDiskCache, srcKey } from './audio/sampleCache.js';
@@ -29,7 +29,7 @@ import { SoundEngine } from './audio/engine.js';
 import {
   NoteScheduler, TIMING_STYLES, CHORD_PRESETS, CHORD_DEGREES, ARP_ORDERS, ARP_DIVISIONS, chordFromLegacy, chordToLegacy, isChromaticScale,
 } from './audio/scheduler.js';
-import { TRACKER_INFO, TRACKER_RANGES, makeTracker } from './trackers/trackers.js';
+import { TRACKER_INFO, TRACKER_RANGES, RELATIVE_DEFAULTS, makeTracker } from './trackers/trackers.js';
 import { Camera, RESOLUTIONS } from './camera/camera.js';
 import {
   instrumentsStore, blobStore, setupsStore, prefsStore, saveImport, requestPersistence,
@@ -924,8 +924,9 @@ function buildInstruments(body) {
   const syncDelete = () => { del.disabled = !(state.entry?.instrument && !state.entry.derived); };
   syncDelete();
   // melodic instruments: base note and scale (AUMI's picker columns)
-  const scale = select(controls, 'scale.name', SCALES.map((x) => [x.name, x.name + (x.modal ? ' (mode)' : '')]), s.scale.name, (v) => { s.scale.name = v; relayout(); });
-  const base = select(controls, 'scale.base', Array.from({ length: 61 }, (_, i) => [36 + i, `${midiNoteName(36 + i)} (${36 + i})`]), s.scale.baseNote, (v) => { s.scale.baseNote = Number(v); relayout(); });
+  const scale = select(controls, 'scale.name', SCALES.map((x) => [x.name, x.name + (x.modal ? ' (mode)' : '')]), s.scale.name, (v) => { s.scale.name = v; relayout(); countField.sync(); });
+  const base = select(controls, 'scale.base', Array.from({ length: 61 }, (_, i) => [36 + i, `${midiNoteName(36 + i)} (${36 + i})`]), s.scale.baseNote, (v) => { s.scale.baseNote = Number(v); relayout(); countField.sync(); });
+  const countField = noteCountField();
   const syncScale = () => { scale.input.disabled = !state.inst?.scalable; base.input.disabled = !state.inst?.scalable; };
   syncScale();
 
@@ -933,7 +934,7 @@ function buildInstruments(body) {
     [listField, el('div', { className: 'row' }, controls.button('inst.more', () => openScreen('more')),
       controls.button('inst.import', () => importInput.click()),
       controls.button('inst.importFolder', () => folderInput.click()), del), importInput, folderInput,
-    noteCountField(), scale, base,
+    countField, scale, base,
     toggle(controls, 'layout.names', s.layout.showNames, (v) => { s.layout.showNames = v; saveLastSetup(); })],
     [
       slider(controls, 'sound.volume', { min: 0, max: 2, step: 0.01, value: s.sound.volume, fmt: pct, onInput: (v) => { s.sound.volume = v; opts(); } }),
@@ -954,7 +955,7 @@ function buildInstruments(body) {
       el('div', { className: 'row' }, controls.button('cache.clear', async () => { await clearDiskCache(); status('Disk cache cleared.'); })),
     ],
   ));
-  return { rebuilt: () => { instList.setSelected(state.entry?.id); syncDelete(); syncScale(); } };
+  return { rebuilt: () => { instList.setSelected(state.entry?.id); syncDelete(); syncScale(); countField.sync(); } };
 }
 
 // ---- Sounds (SOViewController): number of notes, scale, sound order
@@ -964,8 +965,21 @@ function noteCountField() {
   const s = state.setup;
   const out = el('output');
   const range = el('input', { type: 'range', min: 1, max: 64, step: 1, value: s.scale.maxNotes });
-  const show = () => { range.value = s.scale.maxNotes; out.textContent = `#${s.scale.maxNotes}`; range.setAttribute('aria-valuetext', `${s.scale.maxNotes} notes`); };
-  const setCount = (n) => { s.scale.maxNotes = Math.max(1, Math.min(64, n)); show(); relayout(); };
+  // the top of the slider is the instrument's own number of notes; "All" sets it
+  const all = el('button', { type: 'button', className: 'ctl' });
+  const top = () => maxNotesFor(state.inst, s);
+  const show = () => {
+    const max = top();
+    range.max = String(max);
+    range.value = String(Math.min(max, s.scale.maxNotes));
+    out.textContent = `#${Math.min(max, s.scale.maxNotes)}`;
+    range.setAttribute('aria-valuetext', `${Math.min(max, s.scale.maxNotes)} notes`);
+    all.textContent = `All ${max}`;
+    all.setAttribute('aria-label', `All ${max} notes of this instrument`);
+    all.setAttribute('aria-pressed', String(s.scale.maxNotes >= max));
+  };
+  const setCount = (n) => { s.scale.maxNotes = Math.max(1, Math.min(top(), n)); show(); relayout(); };
+  all.addEventListener('click', () => setCount(top()));
   range.addEventListener('input', () => setCount(Number(range.value)));
   const less = el('button', { type: 'button', className: 'ctl', textContent: '<' }); less.setAttribute('aria-label', 'One fewer sound');
   const more = el('button', { type: 'button', className: 'ctl', textContent: '>' }); more.setAttribute('aria-label', 'One more sound');
@@ -973,7 +987,10 @@ function noteCountField() {
   more.addEventListener('click', () => setCount(s.scale.maxNotes + 1));
   range.style.flex = '1';
   show();
-  return controls.field('scale.count', el('div', { className: 'row' }, less, range, more, out));
+  const field = controls.field('scale.count', el('div', { className: 'row' }, less, range, more, out, all));
+  field.sync = show; // after the instrument changes
+  field.setCount = setCount;
+  return field;
 }
 
 function buildSounds(body) {
@@ -1000,6 +1017,7 @@ function buildSounds(body) {
     btn('order.down', () => { const a = names(); if (sel >= 0 && sel < a.length - 1) { [a[sel + 1], a[sel]] = [a[sel], a[sel + 1]]; sel += 1; commit(a); } }));
 
   function renderOrder() {
+    count.sync(); // copies and silences change how many notes there are
     const inst = state.inst;
     // melodic instruments too, as in AUMI iOS (not multisample instruments, whose sounds cover key ranges)
     const orderable = inst && inst.kind !== 'midi' && !(inst.scalable && isMultisample(inst));
@@ -1031,8 +1049,7 @@ function buildSounds(body) {
     if (!a) { status('That pattern picks no sounds.'); return; }
     sel = -1; commit(a);
     // AUMI: the pattern's length becomes the number of notes (through the count field, so it shows)
-    const r = count.querySelector('input[type="range"]');
-    if (r) { r.value = String(Math.min(64, a.length)); r.dispatchEvent(new Event('input')); }
+    count.setCount(a.length);
   };
   patternInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyPattern(); });
   const pattern = el('div', { className: 'row' }, controls.label('order.pattern', patternInput), btn('order.patternize', applyPattern));
@@ -1108,7 +1125,8 @@ function buildCamera(body) {
     features: () => slider(controls, 'tracker.features', { ...R.features, value: p.features, fmt: (v) => `${v}`, onInput: (v) => { p.features = v; configureTracker(); } }),
     minDist: () => slider(controls, 'tracker.minDist', { ...R.minDist, value: p.minDist, fmt: (v) => `${v}`, onInput: (v) => { p.minDist = v; configureTracker(); } }),
     sensitivity: () => slider(controls, 'tracker.sensitivity', { ...R.sensitivity, value: Math.min(3, p.sensitivity), fmt: (v) => v.toFixed(1), onInput: (v) => { p.sensitivity = v; configureTracker(); } }),
-    returnTime: () => slider(controls, 'tracker.returnTime', { ...R.returnTime, value: p.returnTime ?? 0.4, fmt: (v) => `${v.toFixed(2)} s`, onInput: (v) => { p.returnTime = v; configureTracker(); } }),
+    returnTime: () => slider(controls, 'tracker.returnTime', { ...R.returnTime, value: Math.min(0.2, p.returnTime ?? RELATIVE_DEFAULTS.returnTime), fmt: (v) => `${v.toFixed(2)} s`, onInput: (v) => { p.returnTime = v; configureTracker(); } }),
+    stillLimit: () => slider(controls, 'tracker.stillLimit', { ...R.stillLimit, value: p.stillLimit ?? RELATIVE_DEFAULTS.stillLimit, fmt: (v) => `${(v * 100).toFixed(1)}%`, onInput: (v) => { p.stillLimit = v; configureTracker(); } }),
     colorRange: () => slider(controls, 'tracker.colorRange', { ...R.colorRange, value: p.colorRange ?? 4, fmt: (v) => `${v}`, onInput: (v) => { p.colorRange = v; configureTracker(); } }),
     colorClear: () => el('div', { className: 'row' }, controls.button('tracker.colorClear', () => { p.colorCodes = []; state.tracker?.clear?.(); saveLastSetup(); status('Colors forgotten. Double-click the video to track a color.'); })),
   };

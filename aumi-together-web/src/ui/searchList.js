@@ -21,8 +21,9 @@ export class SearchSortList {
    * @param {string} o.label accessible name
    * @param {(item)=>string[]} o.searchFields
    * @param {{id,title,compare,desc?}[]} o.sorts
-   * @param {{id,title,test,row?}[]} [o.filters] toggle chips, one row per `row` value; an item is
-   *   shown when it passes any pressed chip's test, and every item when no chip is pressed
+   * @param {{id,title,test,row?}[]} [o.filters] chips, one row per `row` value, used like radio
+   *   buttons: pressing one shows only its items and releases the others; pressing it again
+   *   releases it, and with none pressed every item is shown
    * @param {(item)=>HTMLElement} o.render
    * @param {(item)=>string} o.key
    * @param {(item)=>void} o.onSelect
@@ -71,8 +72,9 @@ export class SearchSortList {
           c.setAttribute('aria-pressed', 'false');
           c.addEventListener('click', () => {
             const on = !this.state.filters.has(f.id);
-            if (on) this.state.filters.add(f.id); else this.state.filters.delete(f.id);
-            c.setAttribute('aria-pressed', String(on));
+            this.state.filters.clear();
+            if (on) this.state.filters.add(f.id);
+            this.el.querySelectorAll('.sslist-chips .chip').forEach((b) => b.setAttribute('aria-pressed', String(on && b === c)));
             this.refresh();
           });
           chips.append(c);

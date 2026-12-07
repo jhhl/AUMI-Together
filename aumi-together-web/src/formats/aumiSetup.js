@@ -13,7 +13,7 @@
 // AUMI Together's own setups are JSON, { type:"aumi.setup", environmentVersion:"2.0", ... }.
 // Environment 2.0 is also what AUMI Together writes for AUMI iOS (which is moving to 2.0): the
 // Relative tracker is trackerType 6 (it replaces the "<name> REL" relative instruments), and it adds
-// brightness, contrast and relativeReturnTime. The outer setup version stays 1.5 (Setup.m accepts
+// brightness, contrast, relativeReturnTime and relativeStillLimit. The outer setup version stays 1.5 (Setup.m accepts
 // only 1.0–1.5). Older setups are migrated to 2.0 on reading (migrateToV2).
 // AUMI Together setups are JSON (wiki: "Setup object"). Both are normalized to the
 // same Setup structure by parseSetup().
@@ -23,6 +23,7 @@ import { parsePlist, plistKind, writeXmlPlist } from './plist.js';
 import { toText } from './bytes.js';
 import { makeMetadata } from '../model/metadata.js';
 import { REL_SUFFIX } from '../model/instrument.js';
+import { RELATIVE_DEFAULTS } from '../trackers/trackers.js';
 import { LAYOUT_MACROS, RETIRED_LAYOUTS } from '../model/layout.js';
 import {
   LAYOUTS, POLYPHONY, TRACKERS, ACTIONS, CHORDS, DITS, enumValue, enumIndex,
@@ -300,7 +301,9 @@ export function legacyToSetup(dict, fileName = '') {
         // how gently the motion tracker's cursor follows motion (0 = not at all); AUMI 1.1 "smooth"
         smoothing: env11 && E.smooth !== undefined ? Math.min(0.95, Math.max(0, num(E.smooth, 0))) : 0.3,
         colorRange: 4, // new: how close a color must be to a tracked color (1–8)
-        returnTime: env20 ? Math.min(1, Math.max(0.1, num(E.relativeReturnTime, 0.4))) : 0.4, // Relative tracker, seconds
+        // Relative tracker: seconds to glide back, and how little motion counts as still
+        returnTime: env20 ? Math.min(0.2, Math.max(0.1, num(E.relativeReturnTime, RELATIVE_DEFAULTS.returnTime))) : RELATIVE_DEFAULTS.returnTime,
+        stillLimit: env20 ? Math.min(0.05, Math.max(0.001, num(E.relativeStillLimit, RELATIVE_DEFAULTS.stillLimit))) : RELATIVE_DEFAULTS.stillLimit,
         // AUMI iOS pose tracker (environment 1.2); kept for setups, not used here yet. 0 means default.
         pose: {
           learning: env12 && num(E.pose_learning_sensitivity, 0) ? num(E.pose_learning_sensitivity, 0) : POSE_DEFAULTS.learning,
@@ -433,7 +436,8 @@ export function setupToLegacyDict(setup) {
     recordEventLog: false,
     recordMovementLog: false,
     trackerType: Math.max(0, TRACKERS.indexOf({ pointer: 'finger' }[s.tracker.type] ?? s.tracker.type)), // relative = 6 (2.0)
-    relativeReturnTime: s.tracker.params.returnTime ?? 0.4, // 2.0
+    relativeReturnTime: s.tracker.params.returnTime ?? RELATIVE_DEFAULTS.returnTime, // 2.0
+    relativeStillLimit: s.tracker.params.stillLimit ?? RELATIVE_DEFAULTS.stillLimit, // 2.0
     brightness: s.camera.brightness ?? 1, // 2.0
     contrast: s.camera.contrast ?? 1, // 2.0
     hideVideo: s.camera.hideVideo,

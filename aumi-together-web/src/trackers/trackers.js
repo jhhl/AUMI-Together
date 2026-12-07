@@ -23,8 +23,8 @@ export const TRACKER_INFO = [
     options: ['colorRange', 'showFeatures', 'colorClear'],
     help: 'Like Color, but up and down come from how big the colored area looks: move the object toward the camera to go down, away to go up (as in AUMI iOS). Left and right work as usual.' },
   { id: 'relative', title: 'Relative', icon: '⇔', alt: 'Motion picks one of four sounds around the center; stillness brings the cursor back', legacy: 'motion',
-    options: ['multiplier', 'smoothing', 'features', 'minDist', 'sensitivity', 'returnTime', 'showFeatures'],
-    help: 'The Motion tracker with four sound areas around the center: up, right, down and left (the first four sounds of the instrument, in its sound order). Moving pushes the cursor out from the center into an area. When the motion drops below a small limit, the cursor glides back to the middle over the return time, so you can see it reset. (AUMI iOS "REL" instruments.)' },
+    options: ['multiplier', 'smoothing', 'features', 'minDist', 'sensitivity', 'stillLimit', 'returnTime', 'showFeatures'],
+    help: 'The Motion tracker with four sound areas around the center: up, right, down and left (the first four sounds of the instrument, in its sound order). Moving pushes the cursor out from the center into an area. When the motion drops below the Still Below limit, the cursor glides back to the middle over the return time, so you can see it reset. (AUMI iOS "REL" instruments.)' },
   { id: 'pointer', title: 'Touch', icon: '👆', alt: 'Play with a finger, mouse or head-pointer', legacy: 'finger',
     options: [],
     help: 'The cursor follows your finger, mouse or any pointing device. No video is used; the background color is shown. (AUMI "finger" tracker.)' },
@@ -38,7 +38,8 @@ export const TRACKER_RANGES = {
   multiplier: { min: 1, max: 4, step: 0.1 },
   smoothing: { min: 0, max: 0.95, step: 0.05 },
   colorRange: { min: 1, max: 8, step: 1 },
-  returnTime: { min: 0.1, max: 1, step: 0.05 }, // seconds (Relative tracker)
+  returnTime: { min: 0.1, max: 0.2, step: 0.01 }, // seconds (Relative tracker)
+  stillLimit: { min: 0.001, max: 0.05, step: 0.001 }, // screen fraction per frame (Relative tracker)
 };
 
 const toGray = (data, n) => {
@@ -165,16 +166,19 @@ export class MotionTracker {
 
 // ---------------------------------------------------------------- relative
 
+/** Relative tracker defaults: return time (s) and the still limit (screen fraction per frame). */
+export const RELATIVE_DEFAULTS = Object.freeze({ returnTime: 0.15, stillLimit: 0.01 });
+
 /**
  * Motion tracking for the four relative areas: motion pushes the cursor out from the center.
  * When the cursor's speed drops below `stillLimit` (screen fraction per frame) it glides back
  * to the center over `returnTime` seconds (eased, so the reset is visible). New motion stops the glide.
  */
 export class RelativeTracker extends MotionTracker {
-  configure({ returnTime = 0.4, stillLimit = 0.002, ...rest } = {}) {
+  configure({ returnTime = RELATIVE_DEFAULTS.returnTime, stillLimit = RELATIVE_DEFAULTS.stillLimit, ...rest } = {}) {
     super.configure(rest);
-    this.returnTime = Math.max(0.1, Math.min(1, Number(returnTime) || 0.4));
-    this.stillLimit = stillLimit;
+    this.returnTime = Math.max(0.1, Math.min(0.2, Number(returnTime) || RELATIVE_DEFAULTS.returnTime));
+    this.stillLimit = Math.max(0.001, Math.min(0.05, Number(stillLimit) || RELATIVE_DEFAULTS.stillLimit));
   }
   reset() { super.reset(); this.glide = null; }
 

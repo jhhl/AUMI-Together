@@ -53,7 +53,7 @@ export const CONTROL_DEFS = [
 
   // ---- Instruments
   { id: 'inst.list', group: 'Instruments', icon: '🎹', title: 'Instruments', alt: 'Choose the instrument to play',
-    help: 'Built-in AUMI instruments and anything you imported, with their AUMI icons. Search by name, tag or type; sort by AUMI order, name, type or number of sounds. The buttons above the list show only those types: AUMI instruments on the first row, your own (user melodic, user percussive, user loop, user relative) on the second. Press more than one to see several types; with none pressed, every instrument is listed. ♫ melodic, 🥁 percussive, 🔁 loops, 😀 your own instruments.' },
+    help: 'Built-in AUMI instruments and anything you imported, with their AUMI icons. Search by name, tag or type; sort by AUMI order, name, type or number of sounds. The buttons above the list show only those types: AUMI instruments on the first row, your own (user melodic, user percussive, user loop, user relative) on the second. Only one can be pressed at a time; press it again to list every instrument. ♫ melodic, 🥁 percussive, 🔁 loops, 😀 your own instruments.' },
   { id: 'sound.volume', group: 'Instruments', title: 'Volume', alt: 'Overall volume', help: 'Master volume, 0 to 200%.' },
   { id: 'timing.cutoff', group: 'Instruments', title: 'Cutoff Time', alt: 'Stop sounds after this many seconds (0 = off)', help: 'Shortens long sounds. 0 lets them ring.' },
   { id: 'timing.polyphony', group: 'Instruments', title: 'Polyphony', alt: 'Let sounds overlap or play one at a time',
@@ -81,7 +81,7 @@ export const CONTROL_DEFS = [
     help: 'Deletes downloaded built-in sounds from disk. They will be downloaded again when needed. Imported instruments are not affected.', tags: ['advanced'] },
 
   // ---- Sounds
-  { id: 'scale.count', group: 'Sound Order', title: 'Number of notes', alt: 'How many sound areas are on the screen', help: 'Number of sound areas (up to 64; loops up to 16). < and > step by one.' },
+  { id: 'scale.count', group: 'Sound Order', title: 'Number of notes', alt: 'How many sound areas are on the screen', help: 'Number of sound areas, up to as many notes as the instrument can play with this scale and base note (MIDI, chromatic from C2: 61; loops up to 16; at most 121). < and > step by one. The All button, labeled with that number, uses every note.' },
   { id: 'scale.name', group: 'Sound Order', icon: '🎼', title: 'Scale', alt: 'Scale for melodic instruments', help: 'Which notes melodic instruments offer, starting at the base note. Modal scales start on the base note.' },
   { id: 'scale.base', group: 'Sound Order', icon: '⚓', title: 'Base note', alt: 'Lowest note for melodic instruments', help: 'The first note of the scale.' },
   { id: 'order.list', group: 'Sound Order', title: 'Sounds Order', alt: 'The sounds of the instrument, in order',
@@ -130,8 +130,10 @@ export const CONTROL_DEFS = [
     help: 'Keeping spots apart lets the tracker notice motion all over the image instead of crowding onto one busy, high-contrast area.' },
   { id: 'tracker.sensitivity', group: 'Camera and Trackers', title: 'Sensitivity', alt: 'How far a spot must move to count (0–3 pixels)',
     help: 'A spot must move more than this to be meaningful motion. 0.5 is good; raise it in visually busy places, lower it (even to 0) for more sensitivity.' },
-  { id: 'tracker.returnTime', group: 'Camera and Trackers', title: 'Return Time', alt: 'How long the cursor takes to glide back to the center (0.1–1 second)',
+  { id: 'tracker.returnTime', group: 'Camera and Trackers', title: 'Return Time', alt: 'How long the cursor takes to glide back to the center (0.1–0.2 second)',
     help: 'Relative tracker: when the motion stops, the cursor glides back to the middle in this time, so you can see it reset before the next move.' },
+  { id: 'tracker.stillLimit', group: 'Camera and Trackers', title: 'Still Below', alt: 'How little motion counts as still, so the cursor goes back to the center (0.1–5% of the screen per frame)',
+    help: 'Relative tracker: when the cursor moves less than this (a share of the screen, each frame), the motion counts as stopped and the cursor glides back to the middle. Raise it if the cursor is slow to come back in a busy or noisy picture; lower it if it comes back while you are still moving.' },
   { id: 'tracker.colorRange', group: 'Camera and Trackers', title: 'Color Range', alt: 'How close a color must be to a tracked color (1–8)',
     help: 'Lower is a closer match. 4 is usually good; uneven lighting may need more.' },
   { id: 'tracker.colorClear', group: 'Camera and Trackers', icon: '🧽', title: 'Forget colors', alt: 'Clear the tracked colors', help: 'Clears the tracked colors. Double-click the video on an object to track its color again.' },
