@@ -61,7 +61,16 @@ The interface is screen based, not menu based, following the iOS app:
     with a half-second fade. Escape also shows them again.
   - **Holding a Shift-click for 3 seconds** (without moving) locks or unlocks the layout, so it
     can't be resized by accident (also the *Lock* switch on Looks).
-    While locked, the Looks button reads **Looks 🔒**.
+    The Looks button reads **Looks 🔒** while locked and **Looks 🔓** while unlocked.
+  With touch (an iPad, a touch screen; AUMI iOS touchDown/touchMoved with two touches):
+  - **Two fingers** set the size of the active area: |x₁ − x₂| wide and |y₁ − y₂| high, still
+    centered, so the fingers mark opposite corners. Not while the layout is locked; the first
+    finger stops playing while two are down.
+  - **Holding two fingers still for 3 seconds** locks or unlocks the layout (iOS: 5 s).
+  - **A triple tap** (or a triple click) hides or shows the buttons and the tab bar.
+  - Mac trackpads: browsers don't report trackpad fingers, so two-finger corners and holds can't
+    work there; a **pinch** scales the active area instead (Control-wheel in Chrome and Firefox,
+    gesture events in Safari). A touch-screen Mac would work like an iPad.
 - **Looks** (ColoringViewController): choose *Cursor*, *Boxes* or *Backgr.*, then pick a color with
   AUMI's color picker (a port of PickAFewColorsView: grays, then hue rows at 3 saturations ×
   2 brightness levels, brightness warped toward light), and set *Opacity* (25–100%) and *Size*

@@ -45,10 +45,10 @@ export const CONTROL_DEFS = [
     help: 'Flips the direction sounds are laid out in. The arrow shows which way the notes go up.' },
   { id: 'layout.gap', group: 'Looks', icon: '⇹', title: 'Spacing', alt: 'Space between the sound areas',
     help: 'From touching bars (0%) to wide gaps. AUMI for iOS always used 5%.' },
-  { id: 'layout.spanW', group: 'Looks', icon: '↔', title: 'Width', alt: 'How much of the screen width the sound areas use', help: 'Width of the region holding the sound areas. With a mouse, Shift-click or Shift-drag on the play screen to put a corner of the region there (unless the layout is locked).', tags: ['advanced'] },
+  { id: 'layout.spanW', group: 'Looks', icon: '↔', title: 'Width', alt: 'How much of the screen width the sound areas use', help: 'Width of the region holding the sound areas. On a touch screen, put two fingers on the play screen at opposite corners of the region; with a mouse, Shift-click or Shift-drag to put a corner there; on a trackpad, pinch. Not while the layout is locked.', tags: ['advanced'] },
   { id: 'layout.spanH', group: 'Looks', icon: '↕', title: 'Height', alt: 'How much of the screen height the sound areas use', help: 'Height of the region holding the sound areas.', tags: ['advanced'] },
   { id: 'layout.names', group: 'Looks', title: 'Names', alt: 'Show note or sound names in the areas', help: 'Labels each sound area with its note name or sound name.' },
-  { id: 'layout.lock', group: 'Looks', title: 'Lock', alt: 'Lock the layout so it is not changed by accident', help: 'While locked, Shift-click on the play screen does not resize the sound areas, and the Looks button reads "Looks 🔒". Holding a Shift-click still on the play screen for 3 seconds also locks or unlocks. Saved with the setup, as in AUMI.' },
+  { id: 'layout.lock', group: 'Looks', title: 'Lock', alt: 'Lock the layout so it is not changed by accident', help: 'While locked, two fingers, Shift-click or a pinch on the play screen do not resize the sound areas. The Looks button reads "Looks 🔒" while locked and "Looks 🔓" while unlocked. Holding two fingers (or a Shift-click) still on the play screen for 3 seconds also locks or unlocks. Saved with the setup, as in AUMI.' },
   { id: 'looks.video', group: 'Looks', title: 'Video', alt: 'Show the camera image behind the sound areas', help: 'Off shows the background color instead of the camera image. The camera keeps tracking either way.' },
 
   // ---- Instruments

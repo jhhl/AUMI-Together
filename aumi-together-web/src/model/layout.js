@@ -173,6 +173,21 @@ export function spanFromCorner(x, y) {
   return { w: side(x), h: side(y) };
 }
 
+/**
+ * Two fingers (AUMI iOS touchDown/touchMoved with two touches): their distance apart sets the
+ * span; the span stays centered, so they mark opposite corners of a region of that size.
+ */
+export function spanFromPoints(a, b) {
+  const side = (v) => Math.max(0.01, Math.min(1, Math.abs(v)));
+  return { w: side(a.x - b.x), h: side(a.y - b.y) };
+}
+
+/** A pinch (trackpad) scales the span by `factor`, within 1%–100% of the screen. */
+export function scaleSpan(span, factor) {
+  const side = (v) => Math.max(0.01, Math.min(1, v * factor));
+  return { w: side(span.w), h: side(span.h) };
+}
+
 /** Map a unit-square quad into the span rectangle centered on the screen. */
 export function fitToSpan(quad, span) {
   const ox = 0.5 - span.w / 2; const oy = 0.5 - span.h / 2;

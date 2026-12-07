@@ -22,7 +22,8 @@ import { DITS, DIT_ICONS } from './model/legacyEnums.js';
 import { localized } from './model/metadata.js';
 import { SCALES } from './model/scales.js';
 import { buildSlots, orderedPool, patternOrder, scrambleOrder, usesRelative, maxNotesFor } from './model/soundOrder.js';
-import { buildAreas, hitTest, LAYOUT_MACROS, spanFromCorner } from './model/layout.js';
+import { buildAreas, hitTest, LAYOUT_MACROS, spanFromCorner, spanFromPoints, scaleSpan } from './model/layout.js';
+import { MultiTap, TwoFingerHold } from './ui/gestures.js';
 import { midiNoteName, isMultisample } from './model/instrument.js';
 import { SampleCache, browserByteLoader, clearDiskCache, srcKey } from './audio/sampleCache.js';
 import { SoundEngine } from './audio/engine.js';
@@ -465,6 +466,11 @@ function updateHits() {
 // kept centered), unless the layout is locked. Holding a Shift-click still for 3 seconds locks or
 // unlocks the layout (also on the Looks screen); the Looks button reads "Looks 🔒" while locked.
 // Control-click (or Option-click, as in iOS): hide or show the buttons and the tab bar.
+// ---- multi-touch (AUMI iOS touchDown/touchMoved with two touches), on an iPad or a touch screen:
+// two fingers set the size of the active area (it stays centered, so they mark opposite corners)
+// unless the layout is locked; holding two fingers still for 3 seconds locks or unlocks it.
+// A triple tap (or triple click) hides or shows the buttons and the tab bar. On a Mac trackpad,
+// whose fingers browsers don't report, a pinch scales the active area instead.
 const LOCK_HOLD_MS = 3000; const LOCK_HOLD_SLOP = 0.02; // a held click may wobble 2% of the screen
 let resizing = false; let lockHold = null;
 function startLockHold(x, y) {
@@ -477,15 +483,16 @@ function startLockHold(x, y) {
   }, LOCK_HOLD_MS) };
 }
 function cancelLockHold() { if (lockHold) { clearTimeout(lockHold.timer); lockHold = null; } }
-function resizeSpanTo(x, y) {
-  state.setup.layout.span = spanFromCorner(x, y);
+function resizeSpanTo(x, y) { setSpan(spanFromCorner(x, y)); }
+function setSpan(span) {
+  state.setup.layout.span = span;
   state.areas = buildAreas(state.slots, state.setup, state.inst); // cheap; rebuilt fully on release
   state.activeArea = null;
 }
 function setGuiHidden(hide) {
   document.body.classList.toggle('gui-hidden', hide);
   for (const id of ['#playbuttons', '#tabbar']) $(id).inert = hide;
-  if (hide) status('Interface hidden. Control-click or press Escape to show it.', 6000);
+  if (hide) status('Interface hidden. Triple-tap, Control-click or press Escape to show it.', 6000);
 }
 const guiHidden = () => document.body.classList.contains('gui-hidden');
 function toggleLayoutLock() {
@@ -496,15 +503,47 @@ function toggleLayoutLock() {
 }
 function syncLooksLabel() {
   const t = playButtons.looks?.querySelector('.ctl-title');
-  if (t) t.textContent = state.setup.layout.lock ? 'Looks 🔒' : 'Looks';
+  if (t) t.textContent = state.setup.layout.lock ? 'Looks 🔒' : 'Looks 🔓';
 }
 
 const surface = $('#surface');
 surface.addEventListener('contextmenu', (e) => e.preventDefault()); // control-click on a Mac
+const fingers = new Map(); // touch and pen pointers on the play surface: id → {x, y}
+let twoFinger = null; // while two fingers are down: { resized }
+const tripleTap = new MultiTap({ count: 3 });
+const twoFingerHold = new TwoFingerHold({
+  holdMs: LOCK_HOLD_MS, slop: LOCK_HOLD_SLOP,
+  onHold: () => { toggleLayoutLock(); rebuild(); },
+});
+function startTwoFinger() {
+  tripleTap.cancel();
+  // the first finger stops playing; the pair is a gesture now
+  const wasTouching = touching(); touches.clear();
+  if (wasTouching && state.setup.tracker.type === 'pointer' && state.activeArea) { engine.exit(state.activeArea.slot); state.activeArea = null; }
+  twoFinger = { resized: false };
+  if (state.setup.layout.lock) status('The layout is locked 🔒. Hold two fingers still for 3 seconds to unlock it.', 3000);
+  moveTwoFinger();
+}
+function moveTwoFinger() {
+  const pts = [...fingers.values()];
+  twoFingerHold.update(pts);
+  if (!state.setup.layout.lock) { setSpan(spanFromPoints(pts[0], pts[1])); twoFinger.resized = true; }
+}
+function endTwoFinger() {
+  twoFingerHold.end();
+  if (twoFinger?.resized) relayout();
+  twoFinger = null; // a finger still down does nothing until it is lifted
+}
 surface.addEventListener('pointerdown', (e) => {
   surface.setPointerCapture(e.pointerId);
   if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (e.pointerType !== 'mouse') {
+    fingers.set(e.pointerId, { x: norm(e)[0], y: norm(e)[1] });
+    if (fingers.size === 2 && !twoFinger && view === 'play') { startTwoFinger(); return; }
+    if (fingers.size > 1) { tripleTap.cancel(); return; } // more fingers: nothing more (yet)
+  }
   if (e.pointerType === 'mouse' && (e.ctrlKey || e.altKey)) { setGuiHidden(!guiHidden()); return; }
+  if (!e.shiftKey) tripleTap.down(...norm(e), e.timeStamp);
   if (e.shiftKey && view === 'play') {
     const [x, y] = norm(e);
     startLockHold(x, y);
@@ -526,6 +565,11 @@ function touchAt(x, y, down = false) {
 }
 const touching = () => touches.size > 0;
 surface.addEventListener('pointermove', (e) => {
+  if (fingers.has(e.pointerId)) {
+    fingers.set(e.pointerId, { x: norm(e)[0], y: norm(e)[1] });
+    if (twoFinger) { if (fingers.size === 2) moveTwoFinger(); return; }
+    if (fingers.size > 1) return;
+  }
   if (lockHold) {
     const [x, y] = norm(e);
     if (Math.hypot(x - lockHold.x, y - lockHold.y) > LOCK_HOLD_SLOP) cancelLockHold();
@@ -541,12 +585,48 @@ const endTouch = (e) => {
   if (state.setup.tracker.type === 'pointer' && state.activeArea) { engine.exit(state.activeArea.slot); state.activeArea = null; }
 };
 const endResize = () => { cancelLockHold(); if (resizing) { resizing = false; relayout(); } };
-surface.addEventListener('pointercancel', (e) => { endResize(); endTouch(e); });
+/** A finger lifted: @returns {boolean} whether it was part of a multi-finger gesture */
+function liftFinger(e) {
+  const multi = fingers.size > 1 || Boolean(twoFinger);
+  fingers.delete(e.pointerId);
+  if (twoFinger) endTwoFinger();
+  return multi;
+}
+surface.addEventListener('pointercancel', (e) => { tripleTap.cancel(); liftFinger(e); endResize(); endTouch(e); });
 surface.addEventListener('pointerup', (e) => {
+  if (liftFinger(e)) { endTouch(e); return; }
   cancelLockHold();
   if (resizing) { resizing = false; relayout(); return; }
   endTouch(e);
+  if (tripleTap.up(...norm(e), e.timeStamp)) setGuiHidden(!guiHidden());
 });
+// Mac trackpad pinch: Chrome and Firefox send it as a Control-wheel, Safari as gesture events.
+// (On an iPad, Safari's gesture events come from the two fingers above; they only stop page zoom.)
+let pinchSettle = null; let pinchStart = null; let lockNoted = 0;
+function pinchTo(span) {
+  if (view !== 'play') return;
+  if (state.setup.layout.lock) {
+    if (performance.now() - lockNoted > 3000) { lockNoted = performance.now(); status('The layout is locked 🔒. Hold Shift-click for 3 seconds to unlock it.', 3000); }
+    return;
+  }
+  setSpan(span);
+  clearTimeout(pinchSettle); pinchSettle = setTimeout(relayout, 300);
+}
+surface.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault(); // not the page's zoom
+  if (!pinchStart) pinchTo(scaleSpan(state.setup.layout.span, Math.exp(-e.deltaY / 100)));
+}, { passive: false });
+surface.addEventListener('gesturestart', (e) => {
+  e.preventDefault();
+  pinchStart = fingers.size ? null : { ...state.setup.layout.span };
+});
+surface.addEventListener('gesturechange', (e) => {
+  e.preventDefault();
+  if (!pinchStart || fingers.size) return;
+  pinchTo(scaleSpan(pinchStart, e.scale));
+});
+surface.addEventListener('gestureend', (e) => { e.preventDefault(); pinchStart = null; });
 surface.addEventListener('dblclick', async (e) => {
   if (!['color', 'distance'].includes(state.setup.tracker.type) || !state.tracker?.learnAt || !camera.running) return;
   if (!usingWorker() && !state.lastFrame) return;
