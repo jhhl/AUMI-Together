@@ -1,0 +1,260 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Kalimba",
+ "metadata": {
+  "version": 1,
+  "name": "Kalimba",
+  "uinames": {
+   "default": "Kalimba"
+  },
+  "icon": "🌴",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": ""
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "melodic"
+  ],
+  "created": "2026-12-06T19:32:55.642Z",
+  "modified": "2026-12-06T19:32:55.642Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": true,
+ "midiLow": 60,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 18,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "060",
+   "file": "060.mp3",
+   "rootNote": 60
+  },
+  {
+   "id": "s1",
+   "name": "061",
+   "file": "061.mp3",
+   "rootNote": 61
+  },
+  {
+   "id": "s2",
+   "name": "062",
+   "file": "062.mp3",
+   "rootNote": 62
+  },
+  {
+   "id": "s3",
+   "name": "063",
+   "file": "063.mp3",
+   "rootNote": 63
+  },
+  {
+   "id": "s4",
+   "name": "064",
+   "file": "064.mp3",
+   "rootNote": 64
+  },
+  {
+   "id": "s5",
+   "name": "065",
+   "file": "065.mp3",
+   "rootNote": 65
+  },
+  {
+   "id": "s6",
+   "name": "066",
+   "file": "066.mp3",
+   "rootNote": 66
+  },
+  {
+   "id": "s7",
+   "name": "067",
+   "file": "067.mp3",
+   "rootNote": 67
+  },
+  {
+   "id": "s8",
+   "name": "068",
+   "file": "068.mp3",
+   "rootNote": 68
+  },
+  {
+   "id": "s9",
+   "name": "069",
+   "file": "069.mp3",
+   "rootNote": 69
+  },
+  {
+   "id": "s10",
+   "name": "070",
+   "file": "070.mp3",
+   "rootNote": 70
+  },
+  {
+   "id": "s11",
+   "name": "071",
+   "file": "071.mp3",
+   "rootNote": 71
+  },
+  {
+   "id": "s12",
+   "name": "072",
+   "file": "072.mp3",
+   "rootNote": 72
+  },
+  {
+   "id": "s13",
+   "name": "073",
+   "file": "073.mp3",
+   "rootNote": 73
+  },
+  {
+   "id": "s14",
+   "name": "074",
+   "file": "074.mp3",
+   "rootNote": 74
+  },
+  {
+   "id": "s15",
+   "name": "075",
+   "file": "075.mp3",
+   "rootNote": 75
+  },
+  {
+   "id": "s16",
+   "name": "076",
+   "file": "076.mp3",
+   "rootNote": 76
+  },
+  {
+   "id": "s17",
+   "name": "077",
+   "file": "077.mp3",
+   "rootNote": 77
+  },
+  {
+   "id": "s18",
+   "name": "078",
+   "file": "078.mp3",
+   "rootNote": 78
+  },
+  {
+   "id": "s19",
+   "name": "079",
+   "file": "079.mp3",
+   "rootNote": 79
+  },
+  {
+   "id": "s20",
+   "name": "080",
+   "file": "080.mp3",
+   "rootNote": 80
+  },
+  {
+   "id": "s21",
+   "name": "081",
+   "file": "081.mp3",
+   "rootNote": 81
+  },
+  {
+   "id": "s22",
+   "name": "082",
+   "file": "082.mp3",
+   "rootNote": 82
+  },
+  {
+   "id": "s23",
+   "name": "083",
+   "file": "083.mp3",
+   "rootNote": 83
+  },
+  {
+   "id": "s24",
+   "name": "084",
+   "file": "084.mp3",
+   "rootNote": 84
+  },
+  {
+   "id": "s25",
+   "name": "085",
+   "file": "085.mp3",
+   "rootNote": 85
+  },
+  {
+   "id": "s26",
+   "name": "086",
+   "file": "086.mp3",
+   "rootNote": 86
+  },
+  {
+   "id": "s27",
+   "name": "087",
+   "file": "087.mp3",
+   "rootNote": 87
+  },
+  {
+   "id": "s28",
+   "name": "088",
+   "file": "088.mp3",
+   "rootNote": 88
+  },
+  {
+   "id": "s29",
+   "name": "089",
+   "file": "089.mp3",
+   "rootNote": 89
+  },
+  {
+   "id": "s30",
+   "name": "090",
+   "file": "090.mp3",
+   "rootNote": 90
+  },
+  {
+   "id": "s31",
+   "name": "091",
+   "file": "091.mp3",
+   "rootNote": 91
+  },
+  {
+   "id": "s32",
+   "name": "092",
+   "file": "092.mp3",
+   "rootNote": 92
+  },
+  {
+   "id": "s33",
+   "name": "093",
+   "file": "093.mp3",
+   "rootNote": 93
+  },
+  {
+   "id": "s34",
+   "name": "094",
+   "file": "094.mp3",
+   "rootNote": 94
+  },
+  {
+   "id": "s35",
+   "name": "095",
+   "file": "095.mp3",
+   "rootNote": 95
+  },
+  {
+   "id": "s36",
+   "name": "096",
+   "file": "096.mp3",
+   "rootNote": 96
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

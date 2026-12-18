@@ -1,0 +1,103 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Loops",
+ "metadata": {
+  "version": 1,
+  "name": "Loops",
+  "uinames": {
+   "default": "Loops"
+  },
+  "icon": "☆",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: band"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 250,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "Bass",
+   "file": "Bass.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "Choir",
+   "file": "Choir.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "Dance Pad",
+   "file": "Dance Pad.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "Flute",
+   "file": "Flute.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "French Horn",
+   "file": "French Horn.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "Harps",
+   "file": "Harps.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "Jazz Hustle Guitar",
+   "file": "Jazz Hustle Guitar.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "Orch Strings",
+   "file": "Orch Strings.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "Pipes",
+   "file": "Pipes.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "Sax",
+   "file": "Sax.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "String Dream",
+   "file": "String Dream.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "Violin",
+   "file": "Violin.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "Voices",
+   "file": "Voices.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

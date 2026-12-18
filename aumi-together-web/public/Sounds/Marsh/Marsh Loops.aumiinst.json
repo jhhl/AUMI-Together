@@ -1,0 +1,78 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Marsh Loops",
+ "metadata": {
+  "version": 1,
+  "name": "Marsh Loops",
+  "uinames": {
+   "default": "Marsh Loops"
+  },
+  "icon": "🐸",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: marsh sounds"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 251,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "chittering",
+   "file": "chittering.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "crickets",
+   "file": "crickets.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "frog bird",
+   "file": "frog bird.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "frog",
+   "file": "frog.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "groaning",
+   "file": "groaning.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "marshy calls",
+   "file": "marshy calls.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "monkey",
+   "file": "monkey.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "whippoorwill",
+   "file": "whippoorwill.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

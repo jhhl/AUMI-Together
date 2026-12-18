@@ -1,0 +1,218 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Singer Henry",
+ "metadata": {
+  "version": 1,
+  "name": "Singer Henry",
+  "uinames": {
+   "default": "Singer Henry"
+  },
+  "icon": "👨🏽‍🎤",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Ah Male"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "melodic"
+  ],
+  "created": "2026-12-06T19:32:55.644Z",
+  "modified": "2026-12-06T19:32:55.644Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": true,
+ "midiLow": 45,
+ "midiHigh": 74,
+ "translatesMIDIName": false,
+ "order": 28,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "45",
+   "file": "45.mp3",
+   "rootNote": 45
+  },
+  {
+   "id": "s1",
+   "name": "46",
+   "file": "46.mp3",
+   "rootNote": 46
+  },
+  {
+   "id": "s2",
+   "name": "47",
+   "file": "47.mp3",
+   "rootNote": 47
+  },
+  {
+   "id": "s3",
+   "name": "48",
+   "file": "48.mp3",
+   "rootNote": 48
+  },
+  {
+   "id": "s4",
+   "name": "49",
+   "file": "49.mp3",
+   "rootNote": 49
+  },
+  {
+   "id": "s5",
+   "name": "50",
+   "file": "50.mp3",
+   "rootNote": 50
+  },
+  {
+   "id": "s6",
+   "name": "51",
+   "file": "51.mp3",
+   "rootNote": 51
+  },
+  {
+   "id": "s7",
+   "name": "52",
+   "file": "52.mp3",
+   "rootNote": 52
+  },
+  {
+   "id": "s8",
+   "name": "53",
+   "file": "53.mp3",
+   "rootNote": 53
+  },
+  {
+   "id": "s9",
+   "name": "54",
+   "file": "54.mp3",
+   "rootNote": 54
+  },
+  {
+   "id": "s10",
+   "name": "55",
+   "file": "55.mp3",
+   "rootNote": 55
+  },
+  {
+   "id": "s11",
+   "name": "56",
+   "file": "56.mp3",
+   "rootNote": 56
+  },
+  {
+   "id": "s12",
+   "name": "57",
+   "file": "57.mp3",
+   "rootNote": 57
+  },
+  {
+   "id": "s13",
+   "name": "58",
+   "file": "58.mp3",
+   "rootNote": 58
+  },
+  {
+   "id": "s14",
+   "name": "59",
+   "file": "59.mp3",
+   "rootNote": 59
+  },
+  {
+   "id": "s15",
+   "name": "60",
+   "file": "60.mp3",
+   "rootNote": 60
+  },
+  {
+   "id": "s16",
+   "name": "61",
+   "file": "61.mp3",
+   "rootNote": 61
+  },
+  {
+   "id": "s17",
+   "name": "62",
+   "file": "62.mp3",
+   "rootNote": 62
+  },
+  {
+   "id": "s18",
+   "name": "63",
+   "file": "63.mp3",
+   "rootNote": 63
+  },
+  {
+   "id": "s19",
+   "name": "64",
+   "file": "64.mp3",
+   "rootNote": 64
+  },
+  {
+   "id": "s20",
+   "name": "65",
+   "file": "65.mp3",
+   "rootNote": 65
+  },
+  {
+   "id": "s21",
+   "name": "66",
+   "file": "66.mp3",
+   "rootNote": 66
+  },
+  {
+   "id": "s22",
+   "name": "67",
+   "file": "67.mp3",
+   "rootNote": 67
+  },
+  {
+   "id": "s23",
+   "name": "68",
+   "file": "68.mp3",
+   "rootNote": 68
+  },
+  {
+   "id": "s24",
+   "name": "69",
+   "file": "69.mp3",
+   "rootNote": 69
+  },
+  {
+   "id": "s25",
+   "name": "70",
+   "file": "70.mp3",
+   "rootNote": 70
+  },
+  {
+   "id": "s26",
+   "name": "71",
+   "file": "71.mp3",
+   "rootNote": 71
+  },
+  {
+   "id": "s27",
+   "name": "72",
+   "file": "72.mp3",
+   "rootNote": 72
+  },
+  {
+   "id": "s28",
+   "name": "73",
+   "file": "73.mp3",
+   "rootNote": 73
+  },
+  {
+   "id": "s29",
+   "name": "74",
+   "file": "74.mp3",
+   "rootNote": 74
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

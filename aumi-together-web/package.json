@@ -1,0 +1,16 @@
+{
+  "name": "aumi-together",
+  "version": "0.2.0",
+  "private": true,
+  "description": "AUMI Together \u2014 web prototype of AUMI (Adaptive Use Musical Instrument)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "instruments:index": "node tools/instruments.mjs index",
+    "instruments:migrate": "node tools/instruments.mjs migrate",
+    "serve": "node tools/serve.mjs 8765"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

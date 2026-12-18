@@ -1,0 +1,188 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Glockenspiel",
+ "metadata": {
+  "version": 1,
+  "name": "Glockenspiel",
+  "uinames": {
+   "default": "Glockenspiel"
+  },
+  "icon": "🛎",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "high bells"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "melodic"
+  ],
+  "created": "2026-12-06T19:32:55.643Z",
+  "modified": "2026-12-06T19:32:55.643Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": true,
+ "midiLow": 72,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 25,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "072",
+   "file": "072.mp3",
+   "rootNote": 72
+  },
+  {
+   "id": "s1",
+   "name": "073",
+   "file": "073.mp3",
+   "rootNote": 73
+  },
+  {
+   "id": "s2",
+   "name": "074",
+   "file": "074.mp3",
+   "rootNote": 74
+  },
+  {
+   "id": "s3",
+   "name": "075",
+   "file": "075.mp3",
+   "rootNote": 75
+  },
+  {
+   "id": "s4",
+   "name": "076",
+   "file": "076.mp3",
+   "rootNote": 76
+  },
+  {
+   "id": "s5",
+   "name": "077",
+   "file": "077.mp3",
+   "rootNote": 77
+  },
+  {
+   "id": "s6",
+   "name": "078",
+   "file": "078.mp3",
+   "rootNote": 78
+  },
+  {
+   "id": "s7",
+   "name": "079",
+   "file": "079.mp3",
+   "rootNote": 79
+  },
+  {
+   "id": "s8",
+   "name": "080",
+   "file": "080.mp3",
+   "rootNote": 80
+  },
+  {
+   "id": "s9",
+   "name": "081",
+   "file": "081.mp3",
+   "rootNote": 81
+  },
+  {
+   "id": "s10",
+   "name": "082",
+   "file": "082.mp3",
+   "rootNote": 82
+  },
+  {
+   "id": "s11",
+   "name": "083",
+   "file": "083.mp3",
+   "rootNote": 83
+  },
+  {
+   "id": "s12",
+   "name": "084",
+   "file": "084.mp3",
+   "rootNote": 84
+  },
+  {
+   "id": "s13",
+   "name": "085",
+   "file": "085.mp3",
+   "rootNote": 85
+  },
+  {
+   "id": "s14",
+   "name": "086",
+   "file": "086.mp3",
+   "rootNote": 86
+  },
+  {
+   "id": "s15",
+   "name": "087",
+   "file": "087.mp3",
+   "rootNote": 87
+  },
+  {
+   "id": "s16",
+   "name": "088",
+   "file": "088.mp3",
+   "rootNote": 88
+  },
+  {
+   "id": "s17",
+   "name": "089",
+   "file": "089.mp3",
+   "rootNote": 89
+  },
+  {
+   "id": "s18",
+   "name": "090",
+   "file": "090.mp3",
+   "rootNote": 90
+  },
+  {
+   "id": "s19",
+   "name": "091",
+   "file": "091.mp3",
+   "rootNote": 91
+  },
+  {
+   "id": "s20",
+   "name": "092",
+   "file": "092.mp3",
+   "rootNote": 92
+  },
+  {
+   "id": "s21",
+   "name": "093",
+   "file": "093.mp3",
+   "rootNote": 93
+  },
+  {
+   "id": "s22",
+   "name": "094",
+   "file": "094.mp3",
+   "rootNote": 94
+  },
+  {
+   "id": "s23",
+   "name": "095",
+   "file": "095.mp3",
+   "rootNote": 95
+  },
+  {
+   "id": "s24",
+   "name": "096",
+   "file": "096.mp3",
+   "rootNote": 96
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

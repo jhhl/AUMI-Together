@@ -1,0 +1,63 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Leaf Drums",
+ "metadata": {
+  "version": 1,
+  "name": "Leaf Drums",
+  "uinames": {
+   "default": "Leaf Drums"
+  },
+  "icon": "🍃",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Leaf's Drum Loops"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 48,
+ "midiHigh": 52,
+ "translatesMIDIName": false,
+ "order": 261,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "drum1",
+   "file": "drum1.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "drum2",
+   "file": "drum2.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "drum3",
+   "file": "drum3.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "hit1",
+   "file": "hit1.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "hit2",
+   "file": "hit2.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

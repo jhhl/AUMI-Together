@@ -1,0 +1,128 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Cartoon Sounds",
+ "metadata": {
+  "version": 1,
+  "name": "Cartoon Sounds",
+  "uinames": {
+   "default": "Cartoon Sounds"
+  },
+  "icon": "💫",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Sound Effects"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "percussive"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": false,
+ "midiLow": 60,
+ "midiHigh": 77,
+ "translatesMIDIName": false,
+ "order": 64,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "Balloon walk",
+   "file": "Balloon walk.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "Bash",
+   "file": "Bash.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "Clock",
+   "file": "Clock.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "Copter Down",
+   "file": "Copter Down.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "Crash Slide",
+   "file": "Crash Slide.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "Drill",
+   "file": "Drill.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "Fall",
+   "file": "Fall.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "Honk Walk",
+   "file": "Honk Walk.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "Powerdive",
+   "file": "Powerdive.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "Siren",
+   "file": "Siren.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "Slide Up",
+   "file": "Slide Up.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "Slide",
+   "file": "Slide.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "Swooping",
+   "file": "Swooping.mp3"
+  },
+  {
+   "id": "s13",
+   "name": "Sword",
+   "file": "Sword.mp3"
+  },
+  {
+   "id": "s14",
+   "name": "Wack Machine",
+   "file": "Wack Machine.mp3"
+  },
+  {
+   "id": "s15",
+   "name": "Why Don't You",
+   "file": "Why Don't You.mp3"
+  },
+  {
+   "id": "s16",
+   "name": "Wobble Hit",
+   "file": "Wobble Hit.mp3"
+  },
+  {
+   "id": "s17",
+   "name": "Xylo Walk",
+   "file": "Xylo Walk.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

@@ -1,0 +1,153 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Kitchen Percussion",
+ "metadata": {
+  "version": 1,
+  "name": "Kitchen Percussion",
+  "uinames": {
+   "default": "Kitchen Percussion"
+  },
+  "icon": "🍳",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Pots and pans"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "percussive"
+  ],
+  "created": "2026-12-06T19:32:55.644Z",
+  "modified": "2026-12-06T19:32:55.644Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": false,
+ "midiLow": 60,
+ "midiHigh": 82,
+ "translatesMIDIName": false,
+ "order": 63,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "Ceramic Bowl 01",
+   "file": "Ceramic Bowl 01.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "Ceramic Bowl 03",
+   "file": "Ceramic Bowl 03.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "Frying Pan 02",
+   "file": "Frying Pan 02.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "Frying Pan 05",
+   "file": "Frying Pan 05.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "Frying Pan 10",
+   "file": "Frying Pan 10.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "Metal Bowl 02",
+   "file": "Metal Bowl 02.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "Metal Bowl Small 02",
+   "file": "Metal Bowl Small 02.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "Metal Tray 01",
+   "file": "Metal Tray 01.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "Metal Tray 02",
+   "file": "Metal Tray 02.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "Metal Tray 03",
+   "file": "Metal Tray 03.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "Plastic Jug 01",
+   "file": "Plastic Jug 01.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "Plastic Jug 02",
+   "file": "Plastic Jug 02.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "Plastic Yogurt Container 03",
+   "file": "Plastic Yogurt Container 03.mp3"
+  },
+  {
+   "id": "s13",
+   "name": "Plastic Yogurt Container 06",
+   "file": "Plastic Yogurt Container 06.mp3"
+  },
+  {
+   "id": "s14",
+   "name": "Pot 01",
+   "file": "Pot 01.mp3"
+  },
+  {
+   "id": "s15",
+   "name": "Pot 02",
+   "file": "Pot 02.mp3"
+  },
+  {
+   "id": "s16",
+   "name": "Pot 05",
+   "file": "Pot 05.mp3"
+  },
+  {
+   "id": "s17",
+   "name": "Skillet 01",
+   "file": "Skillet 01.mp3"
+  },
+  {
+   "id": "s18",
+   "name": "Skillet 05",
+   "file": "Skillet 05.mp3"
+  },
+  {
+   "id": "s19",
+   "name": "Skillet 09",
+   "file": "Skillet 09.mp3"
+  },
+  {
+   "id": "s20",
+   "name": "Skillet Lid 01",
+   "file": "Skillet Lid 01.mp3"
+  },
+  {
+   "id": "s21",
+   "name": "Skillet Lid 04",
+   "file": "Skillet Lid 04.mp3"
+  },
+  {
+   "id": "s22",
+   "name": "Trash Can 03",
+   "file": "Trash Can 03.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

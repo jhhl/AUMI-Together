@@ -1,0 +1,88 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Cats",
+ "metadata": {
+  "version": 1,
+  "name": "Cats",
+  "uinames": {
+   "default": "Cats"
+  },
+  "icon": "🐱",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Cat Meows"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "percussive"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": false,
+ "midiLow": 60,
+ "midiHigh": 69,
+ "translatesMIDIName": false,
+ "order": 67,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "Aeow",
+   "file": "Aeow.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "Cats and Bells",
+   "file": "Cats and Bells.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "Kitten 1",
+   "file": "Kitten 1.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "Kitten 2",
+   "file": "Kitten 2.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "Long wail",
+   "file": "Long wail.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "Mmerr",
+   "file": "Mmerr.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "Mnaeeuh",
+   "file": "Mnaeeuh.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "RRao",
+   "file": "RRao.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "UhRrrao",
+   "file": "UhRrrao.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "Uwwweeeah",
+   "file": "Uwwweeeah.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

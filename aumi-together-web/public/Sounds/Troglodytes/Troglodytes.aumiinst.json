@@ -1,0 +1,173 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:Troglodytes",
+ "metadata": {
+  "version": 1,
+  "name": "Troglodytes",
+  "uinames": {
+   "default": "Troglodytes"
+  },
+  "icon": "☂",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: troglodytes"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 258,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "arena 1",
+   "file": "arena 1.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "arena 2",
+   "file": "arena 2.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "arena 3",
+   "file": "arena 3.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "arena 4",
+   "file": "arena 4.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "arena 5",
+   "file": "arena 5.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "cannery row 1",
+   "file": "cannery row 1.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "cannery row 2",
+   "file": "cannery row 2.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "cannery row 3",
+   "file": "cannery row 3.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "cannery row 4",
+   "file": "cannery row 4.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "cannery row 5",
+   "file": "cannery row 5.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "cannery row 6",
+   "file": "cannery row 6.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "cannery row 7",
+   "file": "cannery row 7.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "cannery row 8",
+   "file": "cannery row 8.mp3"
+  },
+  {
+   "id": "s13",
+   "name": "quarry query 1",
+   "file": "quarry query 1.mp3"
+  },
+  {
+   "id": "s14",
+   "name": "quarry query 2",
+   "file": "quarry query 2.mp3"
+  },
+  {
+   "id": "s15",
+   "name": "quarry query 3",
+   "file": "quarry query 3.mp3"
+  },
+  {
+   "id": "s16",
+   "name": "quarry query 4",
+   "file": "quarry query 4.mp3"
+  },
+  {
+   "id": "s17",
+   "name": "rain delay 1",
+   "file": "rain delay 1.mp3"
+  },
+  {
+   "id": "s18",
+   "name": "rain delay 2",
+   "file": "rain delay 2.mp3"
+  },
+  {
+   "id": "s19",
+   "name": "trogs 1",
+   "file": "trogs 1.mp3"
+  },
+  {
+   "id": "s20",
+   "name": "trogs 2",
+   "file": "trogs 2.mp3"
+  },
+  {
+   "id": "s21",
+   "name": "trogs 3",
+   "file": "trogs 3.mp3"
+  },
+  {
+   "id": "s22",
+   "name": "trogs 4",
+   "file": "trogs 4.mp3"
+  },
+  {
+   "id": "s23",
+   "name": "trogs 5",
+   "file": "trogs 5.mp3"
+  },
+  {
+   "id": "s24",
+   "name": "water 1",
+   "file": "water 1.mp3"
+  },
+  {
+   "id": "s25",
+   "name": "water 2",
+   "file": "water 2.mp3"
+  },
+  {
+   "id": "s26",
+   "name": "water 3",
+   "file": "water 3.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

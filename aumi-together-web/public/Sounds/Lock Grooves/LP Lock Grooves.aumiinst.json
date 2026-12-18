@@ -1,0 +1,98 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:LP Lock Grooves",
+ "metadata": {
+  "version": 1,
+  "name": "LP Lock Grooves",
+  "uinames": {
+   "default": "LP Lock Grooves"
+  },
+  "icon": "☯",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "loops: Lock Grooves"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "loop"
+  ],
+  "created": "2026-12-06T19:32:55.645Z",
+  "modified": "2026-12-06T19:32:55.645Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "loop",
+ "scalable": false,
+ "midiLow": 36,
+ "midiHigh": 96,
+ "translatesMIDIName": false,
+ "order": 256,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "AUMI",
+   "file": "AUMI.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "LP R2D2",
+   "file": "LP R2D2.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "LP eights",
+   "file": "LP eights.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "LP groove",
+   "file": "LP groove.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "spectral",
+   "file": "spectral.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "palindromesflat",
+   "file": "palindromesflat.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "shep-2_1",
+   "file": "shep-2_1.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "shep-3_2",
+   "file": "shep-3_2.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "shep-4_3",
+   "file": "shep-4_3.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "shep-5_4",
+   "file": "shep-5_4.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "shep-5_4_14",
+   "file": "shep-5_4_14.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "shep-phi",
+   "file": "shep-phi.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

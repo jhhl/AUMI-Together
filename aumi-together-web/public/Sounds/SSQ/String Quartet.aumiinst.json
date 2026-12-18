@@ -1,0 +1,158 @@
+{
+ "type": "aumi.instrument",
+ "formatVersion": 1,
+ "id": "builtin:String Quartet",
+ "metadata": {
+  "version": 1,
+  "name": "String Quartet",
+  "uinames": {
+   "default": "String Quartet"
+  },
+  "icon": "🎻",
+  "author": "AUMI / Deep Listening Institute",
+  "description": {
+   "default": "Soldier String Quartet"
+  },
+  "credits": "",
+  "tags": [
+   "built-in",
+   "percussive"
+  ],
+  "created": "2026-12-06T19:32:55.644Z",
+  "modified": "2026-12-06T19:32:55.644Z",
+  "source": "",
+  "comment": "Converted from AUMI iOS instrumentslist.plist"
+ },
+ "kind": "sampler",
+ "scalable": false,
+ "midiLow": 60,
+ "midiHigh": 83,
+ "translatesMIDIName": false,
+ "order": 65,
+ "envelope": null,
+ "pool": [
+  {
+   "id": "s0",
+   "name": "Cello plucks",
+   "file": "Cello plucks.mp3"
+  },
+  {
+   "id": "s1",
+   "name": "Cello",
+   "file": "Cello.mp3"
+  },
+  {
+   "id": "s2",
+   "name": "Drum Hits",
+   "file": "Drum Hits.mp3"
+  },
+  {
+   "id": "s3",
+   "name": "Giggle",
+   "file": "Giggle.mp3"
+  },
+  {
+   "id": "s4",
+   "name": "Impossible 1",
+   "file": "Impossible 1.mp3"
+  },
+  {
+   "id": "s5",
+   "name": "Impossible 2",
+   "file": "Impossible 2.mp3"
+  },
+  {
+   "id": "s6",
+   "name": "Impossible 3",
+   "file": "Impossible 3.mp3"
+  },
+  {
+   "id": "s7",
+   "name": "Impossible 4",
+   "file": "Impossible 4.mp3"
+  },
+  {
+   "id": "s8",
+   "name": "Impossible 6",
+   "file": "Impossible 6.mp3"
+  },
+  {
+   "id": "s9",
+   "name": "Impossible 7",
+   "file": "Impossible 7.mp3"
+  },
+  {
+   "id": "s10",
+   "name": "Impossible5",
+   "file": "Impossible5.mp3"
+  },
+  {
+   "id": "s11",
+   "name": "La La La La",
+   "file": "La La La La.mp3"
+  },
+  {
+   "id": "s12",
+   "name": "Moan",
+   "file": "Moan.mp3"
+  },
+  {
+   "id": "s13",
+   "name": "Scrubs",
+   "file": "Scrubs.mp3"
+  },
+  {
+   "id": "s14",
+   "name": "Talking violin",
+   "file": "Talking violin.mp3"
+  },
+  {
+   "id": "s15",
+   "name": "Trilling",
+   "file": "Trilling.mp3"
+  },
+  {
+   "id": "s16",
+   "name": "Tutti",
+   "file": "Tutti.mp3"
+  },
+  {
+   "id": "s17",
+   "name": "Violin 5",
+   "file": "Violin 5.mp3"
+  },
+  {
+   "id": "s18",
+   "name": "Violin G7",
+   "file": "Violin G7.mp3"
+  },
+  {
+   "id": "s19",
+   "name": "Violin chops",
+   "file": "Violin chops.mp3"
+  },
+  {
+   "id": "s20",
+   "name": "Violin crying",
+   "file": "Violin crying.mp3"
+  },
+  {
+   "id": "s21",
+   "name": "Violin uh huh",
+   "file": "Violin uh huh.mp3"
+  },
+  {
+   "id": "s22",
+   "name": "Violin up down",
+   "file": "Violin up down.mp3"
+  },
+  {
+   "id": "s23",
+   "name": "violin",
+   "file": "violin.mp3"
+  }
+ ],
+ "source": {
+  "format": "aumi-plist"
+ }
+}

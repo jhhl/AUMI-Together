@@ -1,0 +1,203 @@
+/* AUMI Together — styled after AUMI for iOS (its colorsets: clBg, clBox, clRow*, clSetupBg, clDoneBg, clText). */
+:root {
+  --bg: #f1f1f1; --box: #f6f277; --row-even: #f4f3cb; --row-odd: #dbdab3; --row-sel: #bbeeb1;
+  --setup-bg: #ffff00; --done: #9be78b; --text: #000; --muted: #555; --line: rgba(0,0,0,.25);
+  --field: #fff; --accent: #1a73e8; --focus: #1a73e8; --danger: #c62828;
+  --tabbar: #f7f7f7; --tab-on: #1a73e8; --tab-off: #8e8e93;
+  --tap: 44px; --radius: 8px; --tabbar-h: 56px;
+  font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000; --box: #41410f; --row-even: #41410f; --row-odd: #6b6b1a; --row-sel: #4e644b;
+    --setup-bg: #58629a; --done: #53734d; --text: #fff; --muted: #c8c8c8; --line: rgba(255,255,255,.3);
+    --field: #1c1c1e; --accent: #64b5f6; --focus: #64b5f6; --tabbar: #121212; --tab-on: #64b5f6; --tab-off: #9a9aa0;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+h1 { font-size: 1.15rem; margin: 0; }
+
+/* ---------- tab views + tab bar */
+.view { position: fixed; inset: 0 0 var(--tabbar-h) 0; display: flex; flex-direction: column; }
+#tabbar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--tabbar-h); display: flex; justify-content: center; gap: 6vw;
+  background: var(--tabbar); border-top: 1px solid var(--line); z-index: 5; padding-bottom: env(safe-area-inset-bottom); }
+#tabbar button { background: none; border: 0; min-width: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; color: var(--tab-off); cursor: pointer; font-size: .72rem; }
+#tabbar button[aria-selected="true"] { color: var(--tab-on); }
+#tabbar .ctl-img { width: 30px; height: 30px; }
+
+/* template images from AUMI, tinted with the text color */
+.ctl-img { display: inline-block; width: 1.4em; height: 1.4em; vertical-align: middle; background: currentColor;
+  -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat; }
+.ctl-icon { line-height: 1; }
+
+/* ---------- play screen */
+#view-play { background: #000; }
+#stage { position: absolute; inset: 0; }
+/* the camera's <video> is only a source: the play canvas draws it rotated/zoomed/mirrored */
+#video { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+#surface { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#playbuttons { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 10px; z-index: 2; padding: 0; }
+#playbuttons .ctl { width: 90px; height: 50px; justify-content: center; padding: 2px 4px; border-radius: 0 var(--radius) var(--radius) 0;
+  background: rgba(240,240,240,.85); color: #000; border: 1px solid rgba(0,0,0,.35); border-left: 0; font-size: .9rem; font-weight: 500; }
+#playbuttons .ctl:hover { background: #fff; }
+#playbuttons .ctl { line-height: 1.1; text-align: center; }
+#playbuttons .ctl.silence { background: #d32f2f; color: #fff; font-size: .8rem; font-weight: 800; border-color: #8e0000; }
+#playbuttons .ctl.silence[aria-pressed="true"] { background: #7f0000; }
+#status { position: absolute; left: 100px; bottom: 10px; max-width: min(640px, 80vw); font-size: .85rem; color: #fff;
+  background: rgba(0,0,0,.6); padding: 6px 10px; border-radius: 8px; pointer-events: none; white-space: pre-line; }
+#status:empty { display: none; }
+
+/* ---------- generic controls */
+.ctl { min-height: var(--tap); min-width: var(--tap); display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.ctl[aria-pressed="true"] { background: var(--row-sel); }
+.ctl:disabled { opacity: .45; cursor: default; }
+.ctl.danger { color: var(--danger); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.ctl-field { display: grid; grid-template-columns: 8.5em 1fr; align-items: center; gap: 4px 10px; min-height: 40px; }
+.ctl-field.has-out { grid-template-columns: 8.5em 1fr 4.2em; }
+.ctl-field.stack { grid-template-columns: 1fr; }
+.ctl-field-label { font-weight: 600; }
+.ctl-field output { font-variant-numeric: tabular-nums; text-align: right; color: var(--muted); }
+.ctl-field input[type=range] { width: 100%; accent-color: var(--accent); }
+select, input[type=search], input[type=text], input[type=number] { background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; min-height: 38px; }
+
+/* iOS switch */
+.switch { appearance: none; -webkit-appearance: none; width: 51px; height: 31px; border-radius: 16px; background: #c7c7cc; position: relative;
+  cursor: pointer; margin: 0; transition: background .15s; justify-self: start; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+.switch:checked { background: #34c759; }
+.switch:checked::after { transform: translateX(20px); }
+
+/* iOS segmented control */
+.seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 8px; overflow: hidden; flex-wrap: wrap; justify-self: start; max-width: 100%; }
+.seg button { background: var(--field); border: 0; border-left: 1px solid var(--accent); color: var(--accent); min-height: 36px; min-width: 44px;
+  padding: 4px 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-checked="true"] { background: var(--accent); color: var(--field); }
+.seg .ctl-img { width: 28px; height: 28px; }
+.seg.small button { min-width: 0; padding: 4px 8px; font-size: .85rem; }
+
+/* ---------- full screens (Looks, Instruments, Sounds, Video, Timing) */
+.screen { position: fixed; inset: 0; z-index: 10; background: var(--box); display: flex; flex-direction: column; }
+.bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 8px 12px; min-height: 52px;
+  border-bottom: 1px solid var(--line); background: inherit; }
+.bar h1 { grid-column: 2; text-align: center; }
+.bar .done { grid-column: 3; justify-self: end; background: var(--done); border: 1px solid var(--line); border-radius: var(--radius);
+  min-height: 40px; min-width: 88px; font-weight: 700; cursor: pointer; }
+.scroll { flex: 1; overflow: auto; padding: 14px 18px 40px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px 28px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 12px; }
+.note { font-size: .85rem; color: var(--muted); white-space: pre-line; }
+.log { font-size: .8rem; color: var(--muted); white-space: pre-line; border-left: 3px solid var(--line); padding-left: 8px; }
+h2 { font-size: .95rem; margin: 8px 0 0; color: var(--muted); }
+
+/* Camera and Trackers: live copy of the play screen */
+.camera-monitor { width: min(100%, 360px); max-height: 240px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #000; }
+.camera-monitor[hidden] { display: none; }
+.camera-monitor canvas { width: 100%; height: 100%; display: block; }
+
+/* Looks: preview + AUMI color picker */
+.looks-preview { position: relative; height: 150px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  background: url("img/checks.png") repeat; background-size: 60px 20px; }
+.looks-preview canvas { width: 100%; height: 100%; display: block; }
+.looks-info { font-weight: 600; font-variant-numeric: tabular-nums; }
+.colorpick { display: grid; gap: 1px; padding: 1px; background: #808080; border-radius: 4px; touch-action: none; cursor: pointer; user-select: none; }
+.colorpick-cell { aspect-ratio: 1.4; min-height: 16px; }
+.colorpick-cell[aria-selected="true"] { outline: 3px solid #fff; outline-offset: -2px; box-shadow: 0 0 0 2px #000; position: relative; z-index: 1; }
+.reverse-btn .ctl-img { width: 28px; height: 28px; }
+
+/* lists (instruments, sounds order, setups) */
+.sslist { display: flex; flex-direction: column; gap: 6px; }
+.sslist-bar { display: flex; gap: 6px; }
+.sslist-bar input { flex: 1; min-width: 0; }
+.sslist-dir { width: 40px; background: var(--field); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.sslist-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { border: 1px solid var(--line); background: var(--field); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--field); }
+.sslist-items, .order-list { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.sslist-items li, .order-list li { padding: 8px 10px; cursor: pointer; background: var(--row-even); }
+.sslist-items li:nth-child(odd), .order-list li:nth-child(odd) { background: var(--row-odd); }
+.sslist-items li[aria-selected="true"], .order-list li[aria-selected="true"] { background: var(--row-sel); }
+.sslist-items li:focus, .order-list li:focus { outline: 3px solid var(--focus); outline-offset: -3px; }
+.sslist-count { font-size: .8rem; color: var(--muted); }
+.item { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 8px; align-items: center; }
+.item .ic { font-size: 1.5em; text-align: center; }
+.item .nm { font-weight: 600; }
+.item .sub { font-size: .8rem; color: var(--muted); }
+.item .meta { font-size: .8rem; color: var(--muted); text-align: right; }
+.order-list li { display: flex; gap: 10px; }
+.order-list .n { color: var(--muted); width: 2em; text-align: right; font-variant-numeric: tabular-nums; }
+.order-list .silence { font-style: italic; color: var(--muted); }
+
+/* ---------- Setup tab */
+#view-setup { background: var(--setup-bg); }
+#view-setup .logo { display: block; max-width: min(420px, 70vw); height: auto; margin: 0 auto 8px; }
+.people { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 20px; }
+.people input { width: 100%; }
+.version { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 18px; }
+
+/* ---------- Instructions tab */
+#view-help { background: var(--bg); }
+#help-search { width: 100%; max-width: 760px; }
+#help-body { max-width: 760px; }
+#help-body h2 { font-size: 1rem; color: var(--accent); margin: 18px 0 6px; }
+#help-body dl { margin: 0; }
+#help-body dt { font-weight: 600; margin-top: 10px; display: flex; gap: 8px; align-items: center; }
+#help-body dt code { font-weight: 400; color: var(--muted); font-size: .8em; }
+#help-body dd { margin: 2px 0 0; }
+#help-body .alt { color: var(--muted); font-style: italic; }
+
+/* chord degree toggles 2nd–12th */
+.degrees { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.degrees .ctl { justify-content: center; padding: 4px; min-height: 40px; }
+.seg button:disabled { opacity: .4; cursor: default; }
+
+/* narrow screens: label (and value) above the control */
+@media (max-width: 480px) {
+  .ctl-field { grid-template-columns: 1fr; }
+  .ctl-field.has-out { grid-template-columns: 1fr auto; }
+  .ctl-field.has-out > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+}
+#playbuttons .ctl.reset { background: #d32f2f; color: #fff; font-weight: 800; border-color: #8e0000; }
+
+/* More AUMI Instruments */
+.more-url { align-items: end; }
+.more-url .ctl-field { flex: 1; min-width: min(100%, 320px); }
+.more-url input { width: 100%; }
+.more-list { max-height: none; }
+.more-list li.found { background: #f9d48a; }
+.more-list li.found:nth-child(odd) { background: #f3c66d; }
+.more-list li.section-head { background: var(--box); font-weight: 700; cursor: default; color: var(--muted); }
+@media (prefers-color-scheme: dark) { .more-list li.found, .more-list li.found:nth-child(odd) { background: #6b4e12; } }
+
+/* control-click hides the play buttons and the tab bar (AUMI iOS gest_hide, 0.5 s fade) */
+#playbuttons, #tabbar { transition: opacity .5s, visibility .5s; }
+body.gui-hidden #playbuttons, body.gui-hidden #tabbar { opacity: 0; visibility: hidden; }
+body.gui-hidden .view { bottom: 0; }
+
+/* Looks button: drawn padlock (locked: closed and solid; unlocked: shackle open, hollow) */
+.lock-icon svg { vertical-align: -0.18em; }
+
+/* Instruments button: the instrument playing now, under the title */
+#playbuttons .ctl.has-sub { flex-direction: column; gap: 1px; }
+#playbuttons .ctl-sub { display: block; max-width: 100%; font-size: .68rem; font-weight: 600; color: #1d3b8f;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* MIDI port list (Instruments screen) */
+.midi-ports { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.midi-port { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.midi-port input { width: 20px; height: 20px; accent-color: var(--accent); }
+.midi-port .sub { color: var(--muted); font-size: .9em; }
+
+/* Setup tab: what Save / Update / Rename / Delete did */
+.setup-note { min-height: 1.4em; margin: 0 0 10px; font-weight: 600; color: var(--accent); }
+.setup-note:empty { visibility: hidden; }

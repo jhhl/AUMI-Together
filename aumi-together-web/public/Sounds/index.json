@@ -1,0 +1,1039 @@
+{
+ "type": "aumi.instrument-index",
+ "formatVersion": 1,
+ "generated": "2026-12-06T19:33:05.315Z",
+ "instruments": [
+  {
+   "path": "Piano/Piano.aumiinst.json",
+   "id": "builtin:Piano",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 10,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Piano",
+    "uinames": {
+     "default": "Piano"
+    },
+    "icon": "🎹",
+    "description": {
+     "default": ""
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Guitar/Guitar long.aumiinst.json",
+   "id": "builtin:Guitar long",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 11,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Guitar long",
+    "uinames": {
+     "default": "Guitar long"
+    },
+    "icon": "🎸",
+    "description": {
+     "default": "Plucked sound"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Guitar2/Guitar short.aumiinst.json",
+   "id": "builtin:Guitar short",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 12,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Guitar short",
+    "uinames": {
+     "default": "Guitar short"
+    },
+    "icon": "🎸",
+    "description": {
+     "default": "Plucked sound (short)"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Saw/Reedy.aumiinst.json",
+   "id": "builtin:Reedy",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 13,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Reedy",
+    "uinames": {
+     "default": "Reedy"
+    },
+    "icon": "🎷",
+    "description": {
+     "default": "sawtooth wave"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "MusicBox/Tines.aumiinst.json",
+   "id": "builtin:Tines",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 14,
+   "count": 37,
+   "multisample": false,
+   "metadata": {
+    "name": "Tines",
+    "uinames": {
+     "default": "Tines"
+    },
+    "icon": "🖇",
+    "description": {
+     "default": "Music box tines"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Bow/Bowed.aumiinst.json",
+   "id": "builtin:Bowed",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 15,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Bowed",
+    "uinames": {
+     "default": "Bowed"
+    },
+    "icon": "🎻",
+    "description": {
+     "default": "FM bowing"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Fifth Loops/Fifths.aumiinst.json",
+   "id": "builtin:Fifths",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 16,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Fifths",
+    "uinames": {
+     "default": "Fifths"
+    },
+    "icon": "🎼",
+    "description": {
+     "default": "Looping Fifths"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "SteelDrum/Steel Drum.aumiinst.json",
+   "id": "builtin:Steel Drum",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 17,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Steel Drum",
+    "uinames": {
+     "default": "Steel Drum"
+    },
+    "icon": "⚪️",
+    "description": {
+     "default": ""
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Kalimba/Kalimba.aumiinst.json",
+   "id": "builtin:Kalimba",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 18,
+   "count": 37,
+   "multisample": false,
+   "metadata": {
+    "name": "Kalimba",
+    "uinames": {
+     "default": "Kalimba"
+    },
+    "icon": "🌴",
+    "description": {
+     "default": ""
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "SynthDrum/Synth Drum.aumiinst.json",
+   "id": "builtin:Synth Drum",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 19,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Synth Drum",
+    "uinames": {
+     "default": "Synth Drum"
+    },
+    "icon": "◎",
+    "description": {
+     "default": "Disco-y Synth"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "WoodBlock/Woodblock.aumiinst.json",
+   "id": "builtin:Woodblock",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 20,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Woodblock",
+    "uinames": {
+     "default": "Woodblock"
+    },
+    "icon": "▭",
+    "description": {
+     "default": ""
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Sitar/Sitar.aumiinst.json",
+   "id": "builtin:Sitar",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 21,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Sitar",
+    "uinames": {
+     "default": "Sitar"
+    },
+    "icon": "ૐ",
+    "description": {
+     "default": "long strings"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "OrchestraHit/Orchestra Hit.aumiinst.json",
+   "id": "builtin:Orchestra Hit",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 22,
+   "count": 25,
+   "multisample": false,
+   "metadata": {
+    "name": "Orchestra Hit",
+    "uinames": {
+     "default": "Orchestra Hit"
+    },
+    "icon": "🎼",
+    "description": {
+     "default": ""
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Timpani/Timpani.aumiinst.json",
+   "id": "builtin:Timpani",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 23,
+   "count": 25,
+   "multisample": false,
+   "metadata": {
+    "name": "Timpani",
+    "uinames": {
+     "default": "Timpani"
+    },
+    "icon": "∞",
+    "description": {
+     "default": "Big drums"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "TubularBells/Tubular Bells.aumiinst.json",
+   "id": "builtin:Tubular Bells",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 24,
+   "count": 61,
+   "multisample": false,
+   "metadata": {
+    "name": "Tubular Bells",
+    "uinames": {
+     "default": "Tubular Bells"
+    },
+    "icon": "🔔",
+    "description": {
+     "default": "long bells"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Glockenspiel/Glockenspiel.aumiinst.json",
+   "id": "builtin:Glockenspiel",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 25,
+   "count": 25,
+   "multisample": false,
+   "metadata": {
+    "name": "Glockenspiel",
+    "uinames": {
+     "default": "Glockenspiel"
+    },
+    "icon": "🛎",
+    "description": {
+     "default": "high bells"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "TenorRec/Tenor Recorder.aumiinst.json",
+   "id": "builtin:Tenor Recorder",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 26,
+   "count": 22,
+   "multisample": false,
+   "metadata": {
+    "name": "Tenor Recorder",
+    "uinames": {
+     "default": "Tenor Recorder"
+    },
+    "icon": "〰️",
+    "description": {
+     "default": "with cave reverb"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "HandPan/Hand Pan.aumiinst.json",
+   "id": "builtin:Hand Pan",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 27,
+   "count": 37,
+   "multisample": false,
+   "metadata": {
+    "name": "Hand Pan",
+    "uinames": {
+     "default": "Hand Pan"
+    },
+    "icon": "⚪️",
+    "description": {
+     "default": "Hand Pan steel drum"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Ah jhhl/Singer Henry.aumiinst.json",
+   "id": "builtin:Singer Henry",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 28,
+   "count": 30,
+   "multisample": false,
+   "metadata": {
+    "name": "Singer Henry",
+    "uinames": {
+     "default": "Singer Henry"
+    },
+    "icon": "👨🏽‍🎤",
+    "description": {
+     "default": "Ah Male"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Singer Eleni/Singer Eleni.aumiinst.json",
+   "id": "builtin:Singer Eleni",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 29,
+   "count": 37,
+   "multisample": false,
+   "metadata": {
+    "name": "Singer Eleni",
+    "uinames": {
+     "default": "Singer Eleni"
+    },
+    "icon": "👩🏽‍🎤",
+    "description": {
+     "default": "Female singer"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Choir/Choir.aumiinst.json",
+   "id": "builtin:Choir",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 30,
+   "count": 37,
+   "multisample": false,
+   "metadata": {
+    "name": "Choir",
+    "uinames": {
+     "default": "Choir"
+    },
+    "icon": "👥",
+    "description": {
+     "default": "Mixed Choir"
+    },
+    "tags": [
+     "built-in",
+     "melodic"
+    ]
+   }
+  },
+  {
+   "path": "Percussion/Percussion.aumiinst.json",
+   "id": "builtin:Percussion",
+   "kind": "sampler",
+   "scalable": false,
+   "dit": "percussive",
+   "order": 61,
+   "count": 16,
+   "multisample": false,
+   "metadata": {
+    "name": "Percussion",
+    "uinames": {
+     "default": "Percussion"
+    },
+    "icon": "‼️",
+    "description": {
+     "default": "percussion instruments"
+    },
+    "tags": [
+     "built-in",
+     "percussive"
+    ]
+   }
+  },
+  {
+   "path": "Noises/Noises.aumiinst.json",
+   "id": "builtin:Noises",
+   "kind": "sampler",
+   "scalable": false,
+   "dit": "percussive",
+   "order": 62,
+   "count": 44,
+   "multisample": false,
+   "metadata": {
+    "name": "Noises",
+    "uinames": {
+     "default": "Noises"
+    },
+    "icon": "⁉️",
+    "description": {
+     "default": "from Dr. Nerve"
+    },
+    "tags": [
+     "built-in",
+     "percussive"
+    ]
+   }
+  },
+  {
+   "path": "Kitchen/Kitchen Percussion.aumiinst.json",
+   "id": "builtin:Kitchen Percussion",
+   "kind": "sampler",
+   "scalable": false,
+   "dit": "percussive",
+   "order": 63,
+   "count": 23,
+   "multisample": false,
+   "metadata": {
+    "name": "Kitchen Percussion",
+    "uinames": {
+     "default": "Kitchen Percussion"
+    },
+    "icon": "🍳",
+    "description": {
+     "default": "Pots and pans"
+    },
+    "tags": [
+     "built-in",
+     "percussive"
+    ]
+   }
+  },
+  {
+   "path": "Cartoony/Cartoon Sounds.aumiinst.json",
+   "id": "builtin:Cartoon Sounds",
+   "kind": "sampler",
+   "scalable": false,
+   "dit": "percussive",
+   "order": 64,
+   "count": 18,
+   "multisample": false,
+   "metadata": {
+    "name": "Cartoon Sounds",
+    "uinames": {
+     "default": "Cartoon Sounds"
+    },
+    "icon": "💫",
+    "description": {
+     "default": "Sound Effects"
+    },
+    "tags": [
+     "built-in",
+     "percussive"
+    ]
+   }
+  },
+  {
+   "path": "SSQ/String Quartet.aumiinst.json",
+   "id": "builtin:String Quartet",
+   "kind": "sampler",
+   "scalable": false,
+   "dit": "percussive",
+   "order": 65,
+   "count": 24,
+   "multisample": false,
+   "metadata": {
+    "name": "String Quartet",
+    "uinames": {
+     "default": "String Quartet"
+    },
+    "icon": "🎻",
+    "description": {
+     "default": "Soldier String Quartet"
+    },
+    "tags": [
+     "built-in",
+     "percussive"
+    ]
+   }
+  },
+  {
+   "path": "Dogs/Dogs.aumiinst.json",
+   "id": "builtin:Dogs",
+   "kind": "sampler",
+   "scalable": false,
+   "dit": "percussive",
+   "order": 66,
+   "count": 13,
+   "multisample": false,
+   "metadata": {
+    "name": "Dogs",
+    "uinames": {
+     "default": "Dogs"
+    },
+    "icon": "🐶",
+    "description": {
+     "default": "Dog barks"
+    },
+    "tags": [
+     "built-in",
+     "percussive"
+    ]
+   }
+  },
+  {
+   "path": "Cats/Cats.aumiinst.json",
+   "id": "builtin:Cats",
+   "kind": "sampler",
+   "scalable": false,
+   "dit": "percussive",
+   "order": 67,
+   "count": 10,
+   "multisample": false,
+   "metadata": {
+    "name": "Cats",
+    "uinames": {
+     "default": "Cats"
+    },
+    "icon": "🐱",
+    "description": {
+     "default": "Cat Meows"
+    },
+    "tags": [
+     "built-in",
+     "percussive"
+    ]
+   }
+  },
+  {
+   "path": "On The Farm/On The Farm.aumiinst.json",
+   "id": "builtin:On The Farm",
+   "kind": "sampler",
+   "scalable": false,
+   "dit": "percussive",
+   "order": 68,
+   "count": 26,
+   "multisample": false,
+   "metadata": {
+    "name": "On The Farm",
+    "uinames": {
+     "default": "On The Farm"
+    },
+    "icon": "🐷",
+    "description": {
+     "default": "animal sounds"
+    },
+    "tags": [
+     "built-in",
+     "percussive"
+    ]
+   }
+  },
+  {
+   "path": "Waterphone/Waterphone.aumiinst.json",
+   "id": "builtin:Waterphone",
+   "kind": "sampler",
+   "scalable": false,
+   "dit": "percussive",
+   "order": 68,
+   "count": 28,
+   "multisample": false,
+   "metadata": {
+    "name": "Waterphone",
+    "uinames": {
+     "default": "Waterphone"
+    },
+    "icon": "💦",
+    "description": {
+     "default": "Waterphone"
+    },
+    "tags": [
+     "built-in",
+     "percussive"
+    ]
+   }
+  },
+  {
+   "path": "Loops/Loops.aumiinst.json",
+   "id": "builtin:Loops",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 250,
+   "count": 13,
+   "multisample": false,
+   "metadata": {
+    "name": "Loops",
+    "uinames": {
+     "default": "Loops"
+    },
+    "icon": "☆",
+    "description": {
+     "default": "loops: band"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "Marsh/Marsh Loops.aumiinst.json",
+   "id": "builtin:Marsh Loops",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 251,
+   "count": 8,
+   "multisample": false,
+   "metadata": {
+    "name": "Marsh Loops",
+    "uinames": {
+     "default": "Marsh Loops"
+    },
+    "icon": "🐸",
+    "description": {
+     "default": "loops: marsh sounds"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "Fifth Loops/Fifth Loops.aumiinst.json",
+   "id": "builtin:Fifth Loops",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 252,
+   "count": 12,
+   "multisample": false,
+   "metadata": {
+    "name": "Fifth Loops",
+    "uinames": {
+     "default": "Fifth Loops"
+    },
+    "icon": "❆",
+    "description": {
+     "default": "loops: sine fifths"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "TranPhu/Tran Phu.aumiinst.json",
+   "id": "builtin:Tran Phu",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 253,
+   "count": 6,
+   "multisample": false,
+   "metadata": {
+    "name": "Tran Phu",
+    "uinames": {
+     "default": "Tran Phu"
+    },
+    "icon": "🚚",
+    "description": {
+     "default": "loops: Vietnamese street"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "PinPia/Pin Pia.aumiinst.json",
+   "id": "builtin:Pin Pia",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 254,
+   "count": 6,
+   "multisample": false,
+   "metadata": {
+    "name": "Pin Pia",
+    "uinames": {
+     "default": "Pin Pia"
+    },
+    "icon": "๑",
+    "description": {
+     "default": "loops: Thai instrument"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "Synthy Loops/Synthy Loops.aumiinst.json",
+   "id": "builtin:Synthy Loops",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 255,
+   "count": 16,
+   "multisample": false,
+   "metadata": {
+    "name": "Synthy Loops",
+    "uinames": {
+     "default": "Synthy Loops"
+    },
+    "icon": "🎛",
+    "description": {
+     "default": "loops: Electronic"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "Lock Grooves/LP Lock Grooves.aumiinst.json",
+   "id": "builtin:LP Lock Grooves",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 256,
+   "count": 12,
+   "multisample": false,
+   "metadata": {
+    "name": "LP Lock Grooves",
+    "uinames": {
+     "default": "LP Lock Grooves"
+    },
+    "icon": "☯",
+    "description": {
+     "default": "loops: Lock Grooves"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "Glyptodont/Glyptodont.aumiinst.json",
+   "id": "builtin:Glyptodont",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 257,
+   "count": 9,
+   "multisample": false,
+   "metadata": {
+    "name": "Glyptodont",
+    "uinames": {
+     "default": "Glyptodont"
+    },
+    "icon": "🐘",
+    "description": {
+     "default": "loops: trash gamelon"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "Troglodytes/Troglodytes.aumiinst.json",
+   "id": "builtin:Troglodytes",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 258,
+   "count": 27,
+   "multisample": false,
+   "metadata": {
+    "name": "Troglodytes",
+    "uinames": {
+     "default": "Troglodytes"
+    },
+    "icon": "☂",
+    "description": {
+     "default": "loops: troglodytes"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "WidowJane/Widow Jane.aumiinst.json",
+   "id": "builtin:Widow Jane",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 259,
+   "count": 16,
+   "multisample": false,
+   "metadata": {
+    "name": "Widow Jane",
+    "uinames": {
+     "default": "Widow Jane"
+    },
+    "icon": "🐦",
+    "description": {
+     "default": "loops: Widow Jane Mine"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "Waterphone/Waterphone Loops.aumiinst.json",
+   "id": "builtin:Waterphone Loops",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 260,
+   "count": 28,
+   "multisample": false,
+   "metadata": {
+    "name": "Waterphone Loops",
+    "uinames": {
+     "default": "Waterphone Loops"
+    },
+    "icon": "💦",
+    "description": {
+     "default": "loops: waterphone"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "Leaf Drums/Leaf Drums.aumiinst.json",
+   "id": "builtin:Leaf Drums",
+   "kind": "loop",
+   "scalable": false,
+   "dit": "loop",
+   "order": 261,
+   "count": 5,
+   "multisample": false,
+   "metadata": {
+    "name": "Leaf Drums",
+    "uinames": {
+     "default": "Leaf Drums"
+    },
+    "icon": "🍃",
+    "description": {
+     "default": "Leaf's Drum Loops"
+    },
+    "tags": [
+     "built-in",
+     "loop"
+    ]
+   }
+  },
+  {
+   "path": "Solfeggio/Solfeggio.aumiinst.json",
+   "id": "server:Solfeggio:melodic",
+   "kind": "sampler",
+   "scalable": true,
+   "dit": "melodic",
+   "order": 1000,
+   "count": 25,
+   "multisample": false,
+   "metadata": {
+    "name": "Solfeggio",
+    "uinames": {
+     "default": "Solfeggio"
+    },
+    "icon": "🎹",
+    "description": {
+     "default": "User's melodic"
+    },
+    "tags": [
+     "user",
+     "melodic"
+    ]
+   }
+  }
+ ]
+}
