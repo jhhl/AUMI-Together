@@ -1253,11 +1253,13 @@ function initInstrumentList() {
       { id: 'size', title: 'Number of sounds', compare: (a, b) => a.count - b.count },
     ],
     // toggle chips (none pressed = every instrument): AUMI's types on one row, your own on the next.
-    // AUMI's own ⇔ instruments are the Relative tracker now; imported user-relative ones remain.
-    filters: DITS.filter((d) => d !== 'relative' && d !== 'midi').map((d) => ({
+    // Relative (⇔) is a tracker now (Camera and Trackers), not a kind of instrument, so it has no
+    // chip; MIDI has its own choice above the list. Imported user-relative instruments are still
+    // listed (with no chip pressed) and play like the others.
+    filters: DITS.filter((d) => !['relative', 'user-relative', 'midi'].includes(d)).map((d) => ({
       id: d,
       row: d.startsWith('user-') ? 'your instruments' : 'AUMI instruments',
-      title: d === 'midi' ? 'MIDI' : `${DIT_ICONS[DITS.indexOf(d)]} ${d.replace('user-', 'user ')}`,
+      title: `${DIT_ICONS[DITS.indexOf(d)]} ${d.replace('user-', 'user ')}`,
       test: (i) => i.dit === d,
     })),
     // AUMI iOS rows: "icon name" (the icon from instrumentslist.plist), type underneath
